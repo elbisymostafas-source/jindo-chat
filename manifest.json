@@ -1,0 +1,22 @@
+
+{
+  "name": "JiNDO Chat",
+  "short_name": "JiNDO",
+  "description": "تطبيق مراسلة JiNDO Chat",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080d0b",
+  "theme_color": "#00d879",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
