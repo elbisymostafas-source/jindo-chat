@@ -166,12 +166,13 @@ $("registerBtn").onclick = async () => {
   $("registerBtn").disabled = true;
   showAuthMessage("جاري إنشاء الحساب...");
 
-  try {
+ try {
     const { data, error } = await db.auth.signUp({
       email,
       password,
       options: {
-        data: { display_name: name }
+        data: { display_name: name },
+        emailRedirectTo: "https://elbisymostafas-source.github.io/jindo-chat/"
       }
     });
 
@@ -191,7 +192,6 @@ $("registerBtn").onclick = async () => {
     $("registerBtn").disabled = false;
   }
 };
-
 $("loginBtn").onclick = async () => {
   if (!db) return showAuthMessage("إعدادات Supabase غير مكتملة.");
 
