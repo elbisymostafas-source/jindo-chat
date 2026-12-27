@@ -1,20 +1,19 @@
-/* ==========================================
-   JiNDO Chat - Version 2
-   Part 1: Accounts & Authentication
-   ========================================== */
 
-const db = window.db;
+// ========================================
+// JiNDO Chat - Part 1
+// Core, Authentication & Profiles
+// ========================================
+
+const $ = (id) => document.getElementById(id);
 
 let currentUser = null;
 let currentProfile = null;
 let selectedUser = null;
-let foundUser = null;
-let messageTimer = null;
-let loadingFriends = false;
-
-const $ = id => document.getElementById(id);
+let currentConversation = null;
+let authMode = "register";
 
 function notify(message) {
+  console.log("JiNDO:", message);
   alert(message);
 }
 
@@ -24,7 +23,7 @@ function escapeText(value) {
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
-    "'": "&#039;"
+    "'": "&#39;"
   })[char]);
 }
 
@@ -36,42 +35,26 @@ function hideModal(id) {
   $(id)?.classList.add("hidden");
 }
 
-function showAuthMessage(message, color = "#ef4444") {
-  const element = $("authMessage");
-  if (!element) return;
-
-  element.textContent = message;
-  element.style.color = color;
-}
-
 function showLoggedOut() {
   currentUser = null;
   currentProfile = null;
   selectedUser = null;
-
-  if (messageTimer) {
-    clearInterval(messageTimer);
-    messageTimer = null;
-  }
+  currentConversation = null;
 
   $("guestAccount")?.classList.remove("hidden");
   $("myAccount")?.classList.add("hidden");
-
-  $("accountBtn")?.classList.remove("hidden");
-  $("logoutBtn")?.classList.add("hidden");
-
-  $("profileName").textContent = "زائر";
-  $("profileCode").textContent = "غير مسجل";
-  $("profileAvatar").textContent = "J";
-
-  $("friendsList").innerHTML =
-    '<p class="empty">سجل الدخول لعرض أصدقائك</p>';
-
-  $("friendRequestsList").innerHTML =
-    '<p class="empty">سجل الدخول لعرض الطلبات</p>';
-
-  $("conversation")?.classList.add("hidden");
   $("welcome")?.classList.remove("hidden");
+  $("conversation")?.classList.add("hidden");
+
+  if ($("friendsList")) {
+    $("friendsList").innerHTML =
+      '<p class="empty">سجل الدخول لعرض أصدقائك</p>';
+  }
+
+  if ($("friendRequestsList")) {
+    $("friendRequestsList").innerHTML =
+      '<p class="empty">سجل الدخول لعرض الطلبات</p>';
+  }
 }
 
 function showLoggedIn(profile) {
@@ -80,20 +63,15 @@ function showLoggedIn(profile) {
   $("guestAccount")?.classList.add("hidden");
   $("myAccount")?.classList.remove("hidden");
 
-  $("accountBtn")?.classList.add("hidden");
-  $("logoutBtn")?.classList.remove("hidden");
-
   $("profileName2").textContent = profile.display_name;
   $("profileCode2").textContent = profile.user_code;
-
-  $("profileAvatar2").textContent =
-    profile.display_name.charAt(0).toUpperCase();
-
   $("displayMyCode").textContent = profile.user_code;
-  $("settingsName").value = profile.display_name;
+  $("profileAvatar2").textContent =
+    profile.display_name?.charAt(0) || "J";
+
+  $("welcome")?.classList.remove("hidden");
 
   hideModal("accountModal");
-  $("welcome")?.classList.remove("hidden");
 }
 
 async function loadProfile(user) {
@@ -106,62 +84,56 @@ async function loadProfile(user) {
     .single();
 
   if (error) {
-    console.error(error.message);
+    console.error("Profile error:", error.message);
     notify("تعذر تحميل الحساب: " + error.message);
     return;
   }
 
   showLoggedIn(data);
   await loadFriends();
+  await loadFriendRequests();
 }
 
-/* ==========================================
-   Authentication
-   ========================================== */
+function openRegister() {
+  authMode = "register";
 
-let registerMode = true;
+  $("authTitle").textContent = "إنشاء حساب جديد";
+  $("registerFields").classList.remove("hidden");
+  $("loginFields").classList.add("hidden");
+  $("registerBtn").classList.remove("hidden");
+  $("loginBtn").classList.add("hidden");
+  $("switchAuth").textContent = "لدي حساب بالفعل؟ تسجيل الدخول";
 
-function setAuthMode(register) {
-  registerMode = register;
-
-  $("registerFields").classList.toggle("hidden", !register);
-  $("loginFields").classList.toggle("hidden", register);
-
-  $("registerBtn").classList.toggle("hidden", !register);
-  $("loginBtn").classList.toggle("hidden", register);
-
-  $("authTitle").textContent = register
-    ? "إنشاء حساب جديد"
-    : "تسجيل الدخول";
-
-  $("switchAuth").textContent = register
-    ? "لدي حساب بالفعل؟ تسجيل الدخول"
-    : "ليس لدي حساب؟ إنشاء حساب";
-
-  showAuthMessage("");
+  $("authMessage").textContent = "";
+  showModal("accountModal");
 }
 
-$("switchAuth").onclick = () => {
-  setAuthMode(!registerMode);
-};
+function openLogin() {
+  authMode = "login";
 
-$("accountBtn").onclick = () => {
-  setAuthMode(true);
+  $("authTitle").textContent = "تسجيل الدخول";
+  $("registerFields").classList.add("hidden");
+  $("loginFields").classList.remove("hidden");
+  $("registerBtn").classList.add("hidden");
+  $("loginBtn").classList.remove("hidden");
+  $("switchAuth").textContent = "ليس لديك حساب؟ إنشاء حساب";
+
+  $("authMessage").textContent = "";
   showModal("accountModal");
-};
+}
 
-$("welcomeAccount").onclick = () => {
-  setAuthMode(true);
-  showModal("accountModal");
-};
+function showAuthMessage(message, color = "#ef4444") {
+  $("authMessage").textContent = message;
+  $("authMessage").style.color = color;
+}
 
-$("registerBtn").onclick = async () => {
+async function register() {
   const name = $("regName").value.trim();
   const email = $("regEmail").value.trim();
   const password = $("regPassword").value;
 
   if (!name || !email || !password) {
-    showAuthMessage("اكتب جميع البيانات.");
+    showAuthMessage("من فضلك أكمل جميع البيانات.");
     return;
   }
 
@@ -173,43 +145,40 @@ $("registerBtn").onclick = async () => {
   $("registerBtn").disabled = true;
 
   try {
-    const redirectUrl =
-      window.location.origin + window.location.pathname;
-
     const { data, error } = await db.auth.signUp({
       email,
       password,
       options: {
-        data: { display_name: name },
-        emailRedirectTo: redirectUrl
+        data: {
+          display_name: name
+        }
       }
     });
 
     if (error) throw error;
 
-    if (data.session) {
+    if (data.session && data.user) {
       await loadProfile(data.user);
       notify("تم إنشاء الحساب بنجاح!");
     } else {
       showAuthMessage(
-        "تم إنشاء الحساب! افتح بريدك لتأكيد الحساب.",
+        "تم إنشاء الحساب! افتح بريدك واضغط رابط التأكيد ثم سجل الدخول.",
         "#22c55e"
       );
     }
-
   } catch (error) {
     showAuthMessage("خطأ: " + error.message);
   } finally {
     $("registerBtn").disabled = false;
   }
-};
+}
 
-$("loginBtn").onclick = async () => {
+async function login() {
   const email = $("loginEmail").value.trim();
   const password = $("loginPassword").value;
 
   if (!email || !password) {
-    showAuthMessage("اكتب البريد وكلمة المرور.");
+    showAuthMessage("اكتب البريد الإلكتروني وكلمة المرور.");
     return;
   }
 
@@ -225,17 +194,12 @@ $("loginBtn").onclick = async () => {
 
     await loadProfile(data.user);
     notify("تم تسجيل الدخول بنجاح!");
-
   } catch (error) {
     showAuthMessage("خطأ: " + error.message);
   } finally {
     $("loginBtn").disabled = false;
   }
-};
-
-/* ==========================================
-   Logout & Initialization
-   ========================================== */
+}
 
 async function logout() {
   const { error } = await db.auth.signOut();
@@ -249,11 +213,29 @@ async function logout() {
   hideModal("settingsModal");
 }
 
+// ========================================
+// Authentication Events
+// ========================================
+
+$("accountBtn").onclick = openRegister;
+$("welcomeAccount").onclick = openRegister;
+
+$("registerBtn").onclick = register;
+$("loginBtn").onclick = login;
+
+$("switchAuth").onclick = () => {
+  if (authMode === "register") {
+    openLogin();
+  } else {
+    openRegister();
+  }
+};
+
 $("logoutBtn").onclick = logout;
 $("settingsLogoutBtn").onclick = logout;
 
 async function initializeApp() {
-  if (!db) {
+  if (!window.db) {
     notify("إعدادات Supabase غير مكتملة.");
     return;
   }
@@ -261,7 +243,8 @@ async function initializeApp() {
   const { data, error } = await db.auth.getSession();
 
   if (error) {
-    notify(error.message);
+    console.error("Session error:", error.message);
+    notify("تعذر استعادة الجلسة: " + error.message);
     return;
   }
 
@@ -271,76 +254,65 @@ async function initializeApp() {
     showLoggedOut();
   }
 
-  db.auth.onAuthStateChange((event) => {
+  db.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT") {
       showLoggedOut();
     }
   });
 }
-/* ==========================================
-   Part 2: User Codes & Friends
-   ========================================== */
 
-// My account code
-$("myCodeBtn").onclick = () => {
-  if (!currentProfile) {
-    notify("سجل الدخول أولاً.");
-    return;
-  }
+document.addEventListener("DOMContentLoaded", () => {
+  initializeApp();
+});
 
-  $("displayMyCode").textContent = currentProfile.user_code;
-  showModal("codeModal");
-};
+// ========================================
+// JiNDO Chat - Part 2
+// Friends & Friend Requests
+// ========================================
 
 async function copyUserCode() {
-  if (!currentProfile) {
+  if (!currentProfile?.user_code) {
     notify("سجل الدخول أولاً.");
     return;
   }
 
   try {
     await navigator.clipboard.writeText(currentProfile.user_code);
-    notify("تم نسخ الكود بنجاح!");
+    notify("تم نسخ كودك: " + currentProfile.user_code);
   } catch {
-    notify("كودك هو: " + currentProfile.user_code);
+    notify("تعذر النسخ من المتصفح.");
   }
 }
 
-$("copyCode").onclick = copyUserCode;
 $("copyMyCode").onclick = copyUserCode;
+$("copyCode").onclick = copyUserCode;
+$("myCodeBtn").onclick = () => showModal("codeModal");
+$("copyMyCodeModal").onclick = copyUserCode;
 
-
-// Search users
 $("searchBtn").onclick = () => {
+  $("searchCode").value = "";
+  $("searchResult").textContent = "";
+  $("sendFriendRequestBtn").classList.add("hidden");
+  showModal("searchModal");
+};
+
+async function findUser() {
+  const code = $("searchCode").value.trim().toUpperCase();
+
   if (!currentUser) {
     notify("سجل الدخول أولاً.");
     return;
   }
 
-  foundUser = null;
-  $("searchCode").value = "";
-  $("searchResult").textContent = "";
-  $("sendFriendRequestBtn").classList.add("hidden");
-
-  showModal("searchModal");
-};
-
-
-$("findUserBtn").onclick = async () => {
-  const code = $("searchCode").value.trim().toUpperCase();
-
-  if (!currentUser) return;
-
-  if (!code) {
-    $("searchResult").textContent = "اكتب كود المستخدم.";
+  if (!/^JND-\d{6}$/.test(code)) {
+    $("searchResult").textContent = "اكتب كوداً صحيحاً مثل JND-123456";
     return;
   }
 
   $("findUserBtn").disabled = true;
-  $("searchResult").textContent = "جاري البحث...";
 
   try {
-    const { data: profile, error } = await db
+    const { data, error } = await db
       .from("profiles")
       .select("id, display_name, user_code")
       .eq("user_code", code)
@@ -348,378 +320,364 @@ $("findUserBtn").onclick = async () => {
 
     if (error) throw error;
 
-    if (!profile) {
-      foundUser = null;
-      $("searchResult").textContent = "لم يتم العثور على المستخدم.";
+    if (!data) {
+      selectedUser = null;
+      $("searchResult").textContent = "لم يتم العثور على هذا المستخدم.";
+      $("sendFriendRequestBtn").classList.add("hidden");
       return;
     }
 
-    if (profile.id === currentUser.id) {
+    if (data.id === currentUser.id) {
+      selectedUser = null;
       $("searchResult").textContent = "هذا كود حسابك أنت!";
+      $("sendFriendRequestBtn").classList.add("hidden");
       return;
     }
 
-    foundUser = profile;
+    selectedUser = data;
+    $("searchResult").textContent =
+      "تم العثور على: " + data.display_name + " (" + data.user_code + ")";
 
-    const { data: existing, error: requestError } = await db
+    const { data: existing } = await db
       .from("friend_requests")
-      .select("id, sender_id, receiver_id, status")
+      .select("id, status")
       .or(
-        `and(sender_id.eq.${currentUser.id},receiver_id.eq.${profile.id}),and(sender_id.eq.${profile.id},receiver_id.eq.${currentUser.id})`
+        `and(sender_id.eq.${currentUser.id},receiver_id.eq.${data.id}),and(sender_id.eq.${data.id},receiver_id.eq.${currentUser.id})`
       );
 
-    if (requestError) throw requestError;
+    const accepted = existing?.some(item => item.status === "accepted");
 
-    const relation = (existing || []).find(r =>
-      r.status === "accepted" || r.status === "pending"
-    );
-
-    if (relation) {
-      $("searchResult").textContent =
-        relation.status === "accepted"
-          ? "هذا المستخدم صديقك بالفعل."
-          : "يوجد طلب صداقة بينكما بالفعل.";
-
-      return;
+    if (accepted) {
+      $("searchResult").textContent += " — أنتما صديقان بالفعل.";
+      $("sendFriendRequestBtn").classList.add("hidden");
+    } else {
+      $("sendFriendRequestBtn").classList.remove("hidden");
+      $("sendFriendRequestBtn").textContent = existing?.length
+        ? "تم إرسال طلب سابق"
+        : "➕ إرسال طلب صداقة";
+      $("sendFriendRequestBtn").disabled = Boolean(existing?.length);
     }
-
-    $("searchResult").textContent =
-      "تم العثور على: " + profile.display_name;
-
-    $("sendFriendRequestBtn").classList.remove("hidden");
-
   } catch (error) {
-    $("searchResult").textContent = "خطأ: " + error.message;
+    $("searchResult").textContent = "حدث خطأ: " + error.message;
   } finally {
     $("findUserBtn").disabled = false;
   }
-};
+}
 
+async function sendFriendRequest() {
+  if (!currentUser || !selectedUser) return;
 
-// Send friend request
-$("sendFriendRequestBtn").onclick = async () => {
-  if (!currentUser || !foundUser) return;
-
-  const button = $("sendFriendRequestBtn");
-  button.disabled = true;
+  $("sendFriendRequestBtn").disabled = true;
 
   try {
     const { error } = await db
       .from("friend_requests")
       .insert({
         sender_id: currentUser.id,
-        receiver_id: foundUser.id,
+        receiver_id: selectedUser.id,
         status: "pending"
       });
 
     if (error) throw error;
 
     notify("تم إرسال طلب الصداقة!");
-    button.classList.add("hidden");
-
+    hideModal("searchModal");
   } catch (error) {
     notify("تعذر إرسال الطلب: " + error.message);
   } finally {
-    button.disabled = false;
+    $("sendFriendRequestBtn").disabled = false;
   }
-};
+}
 
-
-// Load friends and requests
 async function loadFriends() {
-  if (!currentUser || loadingFriends) return;
-
-  loadingFriends = true;
+  if (!currentUser) return;
 
   const list = $("friendsList");
-  const requestsList = $("friendRequestsList");
-
-  list.innerHTML = '<p class="empty">جاري التحميل...</p>';
-  requestsList.innerHTML = '<p class="empty">جاري التحميل...</p>';
+  list.innerHTML = '<p class="empty">جاري تحميل الأصدقاء...</p>';
 
   try {
     const { data: requests, error } = await db
       .from("friend_requests")
-      .select("id, sender_id, receiver_id, status")
+      .select("sender_id, receiver_id")
+      .eq("status", "accepted")
       .or(
         `sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`
       );
 
     if (error) throw error;
 
-    const pending = (requests || []).filter(r =>
-      r.status === "pending" &&
-      r.receiver_id === currentUser.id
+    const friendIds = (requests || []).map(request =>
+      request.sender_id === currentUser.id
+        ? request.receiver_id
+        : request.sender_id
     );
 
-    const accepted = (requests || []).filter(r =>
-      r.status === "accepted"
-    );
-
-    requestsList.innerHTML = "";
-
-    if (!pending.length) {
-      requestsList.innerHTML =
-        '<p class="empty">لا توجد طلبات جديدة.</p>';
+    if (!friendIds.length) {
+      list.innerHTML = '<p class="empty">لا يوجد أصدقاء حتى الآن.</p>';
+      return;
     }
 
-    for (const request of pending) {
-      const { data: profile, error: profileError } = await db
-        .from("profiles")
-        .select("id, display_name, user_code")
-        .eq("id", request.sender_id)
-        .maybeSingle();
+    const { data: profiles, error: profileError } = await db
+      .from("profiles")
+      .select("id, display_name, user_code")
+      .in("id", friendIds);
 
-      if (profileError) throw profileError;
-      if (!profile) continue;
+    if (profileError) throw profileError;
+
+    list.innerHTML = "";
+
+    profiles.forEach(friend => {
+      const button = document.createElement("button");
+      button.className = "friend-item";
+      button.innerHTML = `
+        <span class="avatar">${escapeText(friend.display_name.charAt(0))}</span>
+        <span class="friend-details">
+          <strong>${escapeText(friend.display_name)}</strong>
+          <small>${escapeText(friend.user_code)}</small>
+        </span>
+      `;
+
+      button.onclick = () => openConversation(friend);
+      list.appendChild(button);
+    });
+  } catch (error) {
+    list.innerHTML = '<p class="empty">تعذر تحميل الأصدقاء.</p>';
+    console.error("Friends error:", error.message);
+  }
+}
+
+async function loadFriendRequests() {
+  if (!currentUser) return;
+
+  const list = $("friendRequestsList");
+  list.innerHTML = '<p class="empty">جاري تحميل الطلبات...</p>';
+
+  try {
+    const { data, error } = await db
+      .from("friend_requests")
+      .select("id, sender_id, created_at")
+      .eq("receiver_id", currentUser.id)
+      .eq("status", "pending");
+
+    if (error) throw error;
+
+    if (!data?.length) {
+      list.innerHTML = '<p class="empty">لا توجد طلبات جديدة.</p>';
+      return;
+    }
+
+    const senderIds = data.map(request => request.sender_id);
+
+    const { data: profiles, error: profileError } = await db
+      .from("profiles")
+      .select("id, display_name, user_code")
+      .in("id", senderIds);
+
+    if (profileError) throw profileError;
+
+    list.innerHTML = "";
+
+    data.forEach(request => {
+      const sender = profiles.find(p => p.id === request.sender_id);
+      if (!sender) return;
 
       const item = document.createElement("div");
-      item.className = "profile-card";
+      item.className = "request-item";
 
-      const info = document.createElement("div");
-      info.className = "profile-info";
-
-      const name = document.createElement("h3");
-      name.textContent = profile.display_name;
-
-      const code = document.createElement("p");
-      code.textContent = profile.user_code;
+      const name = document.createElement("strong");
+      name.textContent = sender.display_name;
 
       const accept = document.createElement("button");
       accept.className = "primary-btn";
       accept.textContent = "قبول";
-      accept.onclick = () => acceptFriendRequest(request, profile);
+      accept.onclick = () => respondToFriendRequest(request.id, "accepted");
 
       const reject = document.createElement("button");
-      reject.className = "secondary-btn";
+      reject.className = "danger-btn";
       reject.textContent = "رفض";
-      reject.onclick = () => rejectFriendRequest(request, profile);
+      reject.onclick = () => respondToFriendRequest(request.id, "rejected");
 
-      info.append(name, code, accept, reject);
-      item.appendChild(info);
-      requestsList.appendChild(item);
-    }
-
-    list.innerHTML = "";
-
-    if (!accepted.length) {
-      list.innerHTML =
-        '<p class="empty">لا توجد محادثات حتى الآن.</p>';
-    }
-
-    for (const request of accepted) {
-      const otherId = request.sender_id === currentUser.id
-        ? request.receiver_id
-        : request.sender_id;
-
-      const { data: profile, error: profileError } = await db
-        .from("profiles")
-        .select("id, display_name, user_code")
-        .eq("id", otherId)
-        .maybeSingle();
-
-      if (profileError) throw profileError;
-      if (!profile) continue;
-
-      const item = document.createElement("button");
-      item.className = "secondary-btn";
-      item.style.marginBottom = "8px";
-      item.textContent =
-        "🟢 " + profile.display_name + " · " + profile.user_code;
-
-      item.onclick = () => openConversation(profile);
-
+      item.append(name, accept, reject);
       list.appendChild(item);
-    }
-
+    });
   } catch (error) {
-    console.error(error);
-
-    list.innerHTML =
-      '<p class="empty">تعذر تحميل الأصدقاء.</p>';
-
-    requestsList.innerHTML =
-      '<p class="empty">تعذر تحميل الطلبات.</p>';
-
-  } finally {
-    loadingFriends = false;
+    list.innerHTML = '<p class="empty">تعذر تحميل الطلبات.</p>';
+    console.error("Requests error:", error.message);
   }
 }
 
-
-// Accept request
-async function acceptFriendRequest(request, profile) {
+async function respondToFriendRequest(requestId, status) {
   try {
     const { error } = await db
       .from("friend_requests")
-      .update({ status: "accepted" })
-      .eq("id", request.id)
-      .eq("receiver_id", currentUser.id)
-      .eq("status", "pending");
+      .update({ status })
+      .eq("id", requestId)
+      .eq("receiver_id", currentUser.id);
 
     if (error) throw error;
 
-    notify("تم قبول طلب " + profile.display_name);
-    await loadFriends();
+    notify(status === "accepted" ? "تم قبول طلب الصداقة!" : "تم رفض الطلب.");
 
+    await loadFriendRequests();
+    await loadFriends();
   } catch (error) {
-    notify("تعذر قبول الطلب: " + error.message);
+    notify("حدث خطأ: " + error.message);
   }
 }
 
-
-// Reject request
-async function rejectFriendRequest(request, profile) {
-  if (!confirm("هل تريد رفض طلب الصداقة؟")) return;
-
-  try {
-    const { error } = await db
-      .from("friend_requests")
-      .update({ status: "rejected" })
-      .eq("id", request.id)
-      .eq("receiver_id", currentUser.id)
-      .eq("status", "pending");
-
-    if (error) throw error;
-
-    notify("تم رفض طلب الصداقة.");
-    await loadFriends();
-
-  } catch (error) {
-    notify("تعذر رفض الطلب: " + error.message);
-  }
+async function refreshFriends() {
+  await loadFriends();
+  await loadFriendRequests();
 }
 
-
+$("findUserBtn").onclick = findUser;
+$("sendFriendRequestBtn").onclick = sendFriendRequest;
 $("refreshFriendsBtn").onclick = loadFriends;
-$("refreshRequestsBtn").onclick = loadFriends;
-/* ==========================================
-   Part 3: Chat & Messages
-   ========================================== */
+$("refreshRequestsBtn").onclick = loadFriendRequests;
 
-// Open conversation
-async function openConversation(user) {
-  selectedUser = user;
+// ========================================
+// JiNDO Chat - Part 3
+// Conversations, Messages & Emojis
+// ========================================
+
+let messagesSubscription = null;
+
+async function openConversation(friend) {
+  if (!currentUser || !friend) return;
+
+  selectedUser = friend;
+  currentConversation = friend.id;
 
   $("welcome").classList.add("hidden");
   $("conversation").classList.remove("hidden");
 
-  $("friendName").textContent = user.display_name;
-  $("friendCode").textContent = user.user_code;
+  $("friendName").textContent = friend.display_name;
+  $("friendCode").textContent = friend.user_code;
   $("friendAvatar").textContent =
-    user.display_name.charAt(0).toUpperCase();
-
-  $("sidebar").classList.remove("open");
-
-  if (messageTimer) clearInterval(messageTimer);
+    friend.display_name?.charAt(0) || "J";
 
   await loadMessages();
 
-  messageTimer = setInterval(() => {
-    if (selectedUser?.id === user.id) {
-      loadMessages();
-    }
-  }, 4000);
+  if (messagesSubscription) {
+    await db.removeChannel(messagesSubscription);
+  }
+
+  messagesSubscription = db
+    .channel("jindo-messages-" + currentUser.id)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "messages"
+      },
+      payload => {
+        const message = payload.new;
+
+        if (
+          message.sender_id === selectedUser?.id ||
+          message.receiver_id === selectedUser?.id
+        ) {
+          loadMessages();
+        }
+      }
+    )
+    .subscribe();
 }
 
+function closeConversation() {
+  selectedUser = null;
+  currentConversation = null;
 
-// Display messages
+  $("conversation").classList.add("hidden");
+  $("welcome").classList.remove("hidden");
+}
+
 async function loadMessages() {
   if (!currentUser || !selectedUser) return;
 
-  const { data, error } = await db
-    .from("messages")
-    .select("id, sender_id, receiver_id, content, created_at")
-    .or(
-      `and(sender_id.eq.${currentUser.id},receiver_id.eq.${selectedUser.id}),and(sender_id.eq.${selectedUser.id},receiver_id.eq.${currentUser.id})`
-    )
-    .order("created_at", { ascending: true });
+  const messagesBox = $("messages");
 
-  if (error) {
-    console.error("Messages:", error.message);
-    return;
-  }
+  try {
+    const { data, error } = await db
+      .from("messages")
+      .select("*")
+      .or(
+        `and(sender_id.eq.${currentUser.id},receiver_id.eq.${selectedUser.id}),and(sender_id.eq.${selectedUser.id},receiver_id.eq.${currentUser.id})`
+      )
+      .order("created_at", { ascending: true });
 
-  const container = $("messages");
-  container.innerHTML = "";
+    if (error) throw error;
 
-  for (const message of data || []) {
-    const bubble = document.createElement("div");
+    messagesBox.innerHTML = "";
 
-    bubble.className =
-      message.sender_id === currentUser.id
+    if (!data?.length) {
+      messagesBox.innerHTML =
+        '<p class="empty">ابدأ المحادثة الآن! 👋</p>';
+      return;
+    }
+
+    data.forEach(message => {
+      const item = document.createElement("div");
+
+      item.className = message.sender_id === currentUser.id
         ? "message sent"
         : "message received";
 
-    const body = document.createElement("div");
-    const content = message.content;
+      const content = String(message.content || "");
 
-    if (content.startsWith("[IMAGE]")) {
-      const url = content.slice(7);
-
-      if (url.startsWith("https://")) {
-        const img = document.createElement("img");
-        img.src = url;
-        img.alt = "صورة مرسلة";
-        img.style.maxWidth = "230px";
-        img.style.maxHeight = "250px";
-        img.style.borderRadius = "12px";
-        body.appendChild(img);
-      }
-
-    } else if (content.startsWith("[GIF]")) {
-      const url = content.slice(5);
-
-      if (url.startsWith("https://")) {
-        const img = document.createElement("img");
-        img.src = url;
-        img.alt = "GIF";
-        img.style.maxWidth = "220px";
-        img.style.borderRadius = "12px";
-        body.appendChild(img);
-      }
-
-    } else if (content.startsWith("[AUDIO]")) {
-      const url = content.slice(7);
-
-      if (url.startsWith("https://")) {
+      if (content.startsWith("[IMAGE]")) {
+        const url = content.slice(7);
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "صورة مرسلة";
+        image.loading = "lazy";
+        item.appendChild(image);
+      } else if (content.startsWith("[GIF]")) {
+        const url = content.slice(5);
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "GIF";
+        image.loading = "lazy";
+        item.appendChild(image);
+      } else if (content.startsWith("[AUDIO]")) {
+        const url = content.slice(7);
         const audio = document.createElement("audio");
         audio.src = url;
         audio.controls = true;
-        audio.style.maxWidth = "220px";
-        body.appendChild(audio);
+        item.appendChild(audio);
+      } else {
+        const text = document.createElement("div");
+        text.textContent = content;
+        item.appendChild(text);
       }
 
-    } else {
-      body.textContent = content;
-    }
+      const time = document.createElement("small");
+      time.textContent = new Date(message.created_at)
+        .toLocaleTimeString("ar-EG", {
+          hour: "2-digit",
+          minute: "2-digit"
+        });
 
-    const time = document.createElement("small");
-    time.textContent = new Date(message.created_at)
-      .toLocaleTimeString("ar-EG", {
-        hour: "2-digit",
-        minute: "2-digit"
-      });
+      item.appendChild(time);
+      messagesBox.appendChild(item);
+    });
 
-    bubble.append(body, time);
-    container.appendChild(bubble);
+    messagesBox.scrollTop = messagesBox.scrollHeight;
+  } catch (error) {
+    console.error("Messages error:", error.message);
+    messagesBox.innerHTML =
+      '<p class="empty">تعذر تحميل الرسائل.</p>';
   }
-
-  if (!data || data.length === 0) {
-    container.textContent = "ابدأ المحادثة الآن! 👋";
-  }
-
-  container.scrollTop = container.scrollHeight;
 }
 
- async function sendMessage() {
+async function sendMessage() {
   if (!currentUser || !selectedUser) {
     notify("افتح محادثة أولاً.");
     return;
   }
 
-  const input = $("messageInput");
-  const content = input.value.trim();
+  const content = $("messageInput").value.trim();
 
   if (!content) return;
 
@@ -736,9 +694,8 @@ async function loadMessages() {
 
     if (error) throw error;
 
-    input.value = "";
+    $("messageInput").value = "";
     await loadMessages();
-
   } catch (error) {
     notify("تعذر إرسال الرسالة: " + error.message);
   } finally {
@@ -746,27 +703,22 @@ async function loadMessages() {
   }
 }
 
-$("sendMessageBtn").onclick = sendMessage;
-
-$("messageInput").addEventListener("keydown", event => {
-  if (event.key === "Enter") sendMessage();
-});
-
-
 // Emoji picker
-const emojis = [
-  "😀", "😃", "😄", "😁", "😆", "😅", "😂",
-  "🙂", "🙃", "😉", "😊", "😍", "🥰", "😎",
-  "🤩", "😘", "😭", "😢", "😡", "👍", "👎",
-  "👋", "🙏", "❤️", "💚", "💙", "🔥", "🎮",
-  "⚽", "🏆", "🎉", "✨", "💯", "🤝", "😴"
+const jindoEmojis = [
+  "😀","😃","😄","😁","😆","😅","😂","🤣",
+  "😊","😍","🥰","😘","😎","🤩","🥳","😭",
+  "😡","🤔","🤯","😴","👋","👍","👎","👏",
+  "🙏","❤️","💚","🔥","⭐","🎮","🎯","🚀",
+  "⚽","🏆","💯","💻","🎉","😈","🤝","✨"
 ];
 
 function buildEmojiPicker() {
   const container = $("emojiList");
+  if (!container) return;
+
   container.innerHTML = "";
 
-  emojis.forEach(emoji => {
+  jindoEmojis.forEach(emoji => {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = emoji;
@@ -780,132 +732,67 @@ function buildEmojiPicker() {
   });
 }
 
-$("emojiBtn").onclick = () => {
-  $("emojiPanel").classList.toggle("hidden");
-  $("gifPanel").classList.add("hidden");
-};
+$("sendMessageBtn").onclick = sendMessage;
 
-
-// GIF search using Tenor
-const TENOR_API_KEY = "";
-
-$("gifBtn").onclick = () => {
-  $("gifPanel").classList.toggle("hidden");
-  $("emojiPanel").classList.add("hidden");
-};
-
-let gifSearchTimer = null;
-
-$("gifSearch").addEventListener("input", () => {
-  clearTimeout(gifSearchTimer);
-
-  const query = $("gifSearch").value.trim();
-
-  if (!query) {
-    $("gifResults").innerHTML = "<p>اكتب كلمة للبحث عن GIF.</p>";
-    return;
+$("messageInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    sendMessage();
   }
-
-  $("gifResults").innerHTML = "<p>جاري البحث...</p>";
-
-  gifSearchTimer = setTimeout(() => {
-    searchGIFs(query);
-  }, 500);
 });
 
-async function searchGIFs(query) {
-  if (!TENOR_API_KEY) {
-    $("gifResults").innerHTML =
-      "<p>البحث عن GIF يحتاج مفتاح Tenor API. سنكمل إعداده لاحقاً.</p>";
-    return;
-  }
+$("emojiBtn").onclick = () => {
+  $("gifPanel").classList.add("hidden");
+  $("emojiPanel").classList.toggle("hidden");
+};
 
-  try {
-    const url =
-      `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(query)}&key=${TENOR_API_KEY}&limit=12&media_filter=gif`;
+$("gifBtn").onclick = () => {
+  $("emojiPanel").classList.add("hidden");
+  $("gifPanel").classList.toggle("hidden");
+};
 
-    const response = await fetch(url);
+$("backBtn").onclick = closeConversation;
 
-    if (!response.ok) throw new Error("تعذر البحث عن GIF");
+$("chatMenuBtn").onclick = async () => {
+  await loadMessages();
+};
 
-    const result = await response.json();
+buildEmojiPicker();
 
-    $("gifResults").innerHTML = "";
+// ========================================
+// JiNDO Chat - Part 4
+// Image Upload & Voice Messages
+// ========================================
 
-    for (const item of result.results || []) {
-      const media = item.media_formats?.gif;
-      if (!media?.url) continue;
+let jindoRecorder = null;
+let jindoAudioChunks = [];
+let jindoRecording = false;
 
-      const button = document.createElement("button");
-      button.type = "button";
-
-      const image = document.createElement("img");
-      image.src = media.url;
-      image.alt = "GIF";
-      image.style.width = "100px";
-      image.style.borderRadius = "8px";
-
-      button.appendChild(image);
-
-      button.onclick = () => sendGIF(media.url);
-
-      $("gifResults").appendChild(button);
-    }
-
-    if (!result.results?.length) {
-      $("gifResults").textContent = "لم يتم العثور على نتائج.";
-    }
-
-  } catch (error) {
-    $("gifResults").textContent = error.message;
-  }
-}
-
-async function sendGIF(url) {
-  if (!currentUser || !selectedUser) {
-    notify("افتح محادثة أولاً.");
-    return;
-  }
-
-  try {
-    const { error } = await db
-      .from("messages")
-      .insert({
-        sender_id: currentUser.id,
-        receiver_id: selectedUser.id,
-        content: "[GIF]" + url
-      });
-
-    if (error) throw error;
-
-    $("gifPanel").classList.add("hidden");
-    await loadMessages();
-
-  } catch (error) {
-    notify("تعذر إرسال GIF: " + error.message);
-  }
-}
-/* ==========================================
-   Part 4: Image Upload & Voice Messages
-   ========================================== */
-
-// Upload a file to Supabase Storage
-async function uploadChatFile(file) {
+async function uploadChatFile(file, type) {
   if (!currentUser || !selectedUser) {
     throw new Error("افتح محادثة أولاً.");
   }
 
-  const filePath =
-    `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2)}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+  if (!file) throw new Error("لم يتم اختيار ملف.");
 
-  const { error } = await db.storage
+  const maxSize = type === "image" ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+
+  if (file.size > maxSize) {
+    throw new Error("حجم الملف أكبر من الحد المسموح.");
+  }
+
+  const extension = file.name?.split(".").pop() || "webm";
+  const filePath =
+    currentUser.id + "/" + Date.now() + "-" +
+    crypto.randomUUID() + "." + extension;
+
+  const { error: uploadError } = await db.storage
     .from("chat-files")
     .upload(filePath, file, {
       cacheControl: "3600",
       upsert: false
     });
 
-  if (error) throw error;
+  if (uploadError) throw uploadError;
 
   const { data } = db.storage
     .from("chat-files")
@@ -914,9 +801,30 @@ async function uploadChatFile(file) {
   return data.publicUrl;
 }
 
+async function sendMediaMessage(content) {
+  if (!currentUser || !selectedUser) {
+    throw new Error("افتح محادثة أولاً.");
+  }
 
-// Send image
+  const { error } = await db
+    .from("messages")
+    .insert({
+      sender_id: currentUser.id,
+      receiver_id: selectedUser.id,
+      content
+    });
+
+  if (error) throw error;
+
+  await loadMessages();
+}
+
 $("attachBtn").onclick = () => {
+  if (!selectedUser) {
+    notify("افتح محادثة أولاً.");
+    return;
+  }
+
   $("imageInput").click();
 };
 
@@ -926,56 +834,30 @@ $("imageInput").onchange = async event => {
   if (!file) return;
 
   if (!file.type.startsWith("image/")) {
-    notify("اختار ملف صورة فقط.");
-    event.target.value = "";
-    return;
-  }
-
-  if (file.size > 8 * 1024 * 1024) {
-    notify("حجم الصورة أكبر من 8 ميجابايت.");
+    notify("اختر صورة فقط.");
     event.target.value = "";
     return;
   }
 
   try {
-    notify("جاري رفع الصورة...");
+    $("attachBtn").disabled = true;
 
-    const url = await uploadChatFile(file);
+    const url = await uploadChatFile(file, "image");
+    await sendMediaMessage("[IMAGE]" + url);
 
-    const { error } = await db.from("messages").insert({
-      sender_id: currentUser.id,
-      receiver_id: selectedUser.id,
-      content: "[IMAGE]" + url
-    });
-
-    if (error) throw error;
-
-    await loadMessages();
-    notify("تم إرسال الصورة بنجاح.");
-
+    notify("تم إرسال الصورة بنجاح!");
   } catch (error) {
-    notify("فشل إرسال الصورة: " + error.message);
+    notify("تعذر إرسال الصورة: " + error.message);
+  } finally {
+    $("attachBtn").disabled = false;
+    event.target.value = "";
   }
-
-  event.target.value = "";
 };
 
-
-// Voice message recording
-let voiceRecorder = null;
-let voiceChunks = [];
-let voiceStream = null;
-
-$("voiceMessageBtn").onclick = async () => {
-  if (!currentUser || !selectedUser) {
+// Voice messages
+async function startVoiceRecording() {
+  if (!selectedUser) {
     notify("افتح محادثة أولاً.");
-    return;
-  }
-
-  // Stop recording if already recording
-  if (voiceRecorder && voiceRecorder.state === "recording") {
-    voiceRecorder.stop();
-    $("voiceMessageBtn").textContent = "🎙️";
     return;
   }
 
@@ -985,699 +867,280 @@ $("voiceMessageBtn").onclick = async () => {
   }
 
   try {
-    voiceStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: true
     });
 
-    voiceChunks = [];
+    jindoAudioChunks = [];
+    jindoRecorder = new MediaRecorder(stream);
 
-    voiceRecorder = new MediaRecorder(voiceStream);
-
-    voiceRecorder.ondataavailable = event => {
+    jindoRecorder.ondataavailable = event => {
       if (event.data.size > 0) {
-        voiceChunks.push(event.data);
+        jindoAudioChunks.push(event.data);
       }
     };
 
-    voiceRecorder.onstop = async () => {
-      const audioBlob = new Blob(voiceChunks, {
-        type: voiceRecorder.mimeType || "audio/webm"
-      });
-
-      voiceStream.getTracks().forEach(track => track.stop());
-      voiceStream = null;
-
-      if (audioBlob.size === 0) {
-        notify("لم يتم تسجيل صوت.");
-        return;
-      }
-
+    jindoRecorder.onstop = async () => {
       try {
-        notify("جاري إرسال الرسالة الصوتية...");
+        const audioBlob = new Blob(jindoAudioChunks, {
+          type: jindoRecorder.mimeType || "audio/webm"
+        });
+
+        if (audioBlob.size === 0) return;
 
         const audioFile = new File(
           [audioBlob],
-          `voice-${Date.now()}.webm`,
+          "voice-" + Date.now() + ".webm",
           { type: audioBlob.type }
         );
 
-        const url = await uploadChatFile(audioFile);
+        const url = await uploadChatFile(audioFile, "audio");
+        await sendMediaMessage("[AUDIO]" + url);
 
-        const { error } = await db.from("messages").insert({
-          sender_id: currentUser.id,
-          receiver_id: selectedUser.id,
-          content: "[AUDIO]" + url
-        });
-
-        if (error) throw error;
-
-        await loadMessages();
-        notify("تم إرسال الرسالة الصوتية.");
-
+        notify("تم إرسال الرسالة الصوتية!");
       } catch (error) {
-        notify("فشل إرسال الصوت: " + error.message);
+        notify("تعذر إرسال الصوت: " + error.message);
+      } finally {
+        stream.getTracks().forEach(track => track.stop());
       }
     };
 
-    voiceRecorder.start();
+    jindoRecorder.start();
+    jindoRecording = true;
     $("voiceMessageBtn").textContent = "⏹️";
-    notify("التسجيل بدأ. اضغط الزر مرة أخرى للإيقاف.");
-
+    notify("بدأ التسجيل. اضغط مرة أخرى للإرسال.");
   } catch (error) {
-    notify("لم نتمكن من استخدام الميكروفون: " + error.message);
+    notify("تعذر تشغيل الميكروفون: " + error.message);
+  }
+}
+
+function stopVoiceRecording() {
+  if (!jindoRecorder || jindoRecorder.state === "inactive") return;
+
+  jindoRecorder.stop();
+  jindoRecording = false;
+  $("voiceMessageBtn").textContent = "🎤";
+}
+
+$("voiceMessageBtn").onclick = () => {
+  if (jindoRecording) {
+    stopVoiceRecording();
+  } else {
+    startVoiceRecording();
   }
 };
-/* ==========================================
-   Part 6: Settings
-   ========================================== */
 
-// Open settings
-$("topSettingsBtn").onclick = () => {
-  if (!currentUser) return;
+// ========================================
+// JiNDO Chat - Part 5
+// Settings, Theme & Language
+// ========================================
 
-  $("settingsName").value =
-    currentProfile?.display_name || "";
+function openSettings() {
+  if (currentProfile) {
+    $("settingsName").value = currentProfile.display_name || "";
+  }
 
-  $("settingsModal").classList.remove("hidden");
-};
+  $("languageSelect").value =
+    localStorage.getItem("jindo-language") || "ar";
 
+  $("notificationsToggle").checked =
+    localStorage.getItem("jindo-notifications") !== "false";
 
-// Save display name
-$("saveNameBtn").onclick = async () => {
-  if (!currentUser) return;
+  $("soundToggle").checked =
+    localStorage.getItem("jindo-sound") !== "false";
 
-  const name = $("settingsName").value.trim();
+  $("onlineStatusToggle").checked =
+    localStorage.getItem("jindo-online") !== "false";
 
-  if (name.length < 2 || name.length > 30) {
-    notify("الاسم يجب أن يكون من حرفين إلى 30 حرفًا.");
+  $("lastSeenToggle").checked =
+    localStorage.getItem("jindo-lastseen") !== "false";
+
+  showModal("settingsModal");
+}
+
+async function saveDisplayName() {
+  if (!currentUser) {
+    notify("سجل الدخول أولاً.");
     return;
   }
 
-  const { error } = await db
-    .from("profiles")
-    .update({ display_name: name })
-    .eq("id", currentUser.id);
+  const newName = $("settingsName").value.trim();
 
-  if (error) {
+  if (newName.length < 2 || newName.length > 30) {
+    notify("الاسم يجب أن يكون بين حرفين و30 حرفاً.");
+    return;
+  }
+
+  $("saveNameBtn").disabled = true;
+
+  try {
+    const { data, error } = await db
+      .from("profiles")
+      .update({ display_name: newName })
+      .eq("id", currentUser.id)
+      .select("id, display_name, user_code, avatar_url")
+      .single();
+
+    if (error) throw error;
+
+    currentProfile = data;
+    showLoggedIn(data);
+
+    if (selectedUser?.id === currentUser.id) {
+      $("friendName").textContent = newName;
+    }
+
+    notify("تم تغيير الاسم بنجاح!");
+  } catch (error) {
     notify("تعذر تغيير الاسم: " + error.message);
-    return;
+  } finally {
+    $("saveNameBtn").disabled = false;
   }
+}
 
-  currentProfile.display_name = name;
-
-  $("profileName").textContent = name;
-  $("profileName2").textContent = name;
-
-  if (selectedUser?.id === currentUser.id) {
-    $("friendName").textContent = name;
-  }
-
-  notify("تم تغيير الاسم بنجاح.");
-};
-
-
-// Theme settings
-function applyTheme(theme) {
-  document.documentElement.setAttribute("data-theme", theme);
+function setTheme(theme) {
+  document.body.classList.toggle("light-theme", theme === "light");
   localStorage.setItem("jindo-theme", theme);
 }
 
-$("themeSelect").onchange = event => {
-  applyTheme(event.target.value);
-};
+function loadSavedTheme() {
+  const theme = localStorage.getItem("jindo-theme") || "dark";
+  setTheme(theme);
+}
 
-
-// Language settings
-function applyLanguage(language) {
-  document.documentElement.lang = language;
-  document.documentElement.dir =
-    language === "ar" ? "rtl" : "ltr";
-
+function setLanguage(language) {
   localStorage.setItem("jindo-language", language);
 
-  notify(
-    language === "ar"
-      ? "تم اختيار العربية."
-      : "English selected."
-  );
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+
+  if (language === "ar") {
+    document.querySelector(".welcome-screen h1").textContent =
+      "مرحباً بك في JiNDO Chat";
+    document.querySelector(".welcome-screen p").textContent =
+      "تواصل مع أصدقائك باستخدام كودك الخاص.";
+  } else {
+    document.querySelector(".welcome-screen h1").textContent =
+      "Welcome to JiNDO Chat";
+    document.querySelector(".welcome-screen p").textContent =
+      "Connect with your friends using your unique code.";
+  }
 }
+
+function loadSavedLanguage() {
+  const language = localStorage.getItem("jindo-language") || "ar";
+
+  $("languageSelect").value = language;
+  setLanguage(language);
+}
+
+$("settingsBtn")?.addEventListener("click", openSettings);
+$("mobileSettingsBtn").onclick = openSettings;
+
+$("saveNameBtn").onclick = saveDisplayName;
+
+$("darkThemeBtn").onclick = () => setTheme("dark");
+$("lightThemeBtn").onclick = () => setTheme("light");
 
 $("languageSelect").onchange = event => {
-  applyLanguage(event.target.value);
+  setLanguage(event.target.value);
 };
 
+$("notificationsToggle").onchange = event => {
+  localStorage.setItem("jindo-notifications", event.target.checked);
+};
 
-// Restore saved settings
-function restoreSettings() {
-  const theme =
-    localStorage.getItem("jindo-theme") || "dark";
+$("soundToggle").onchange = event => {
+  localStorage.setItem("jindo-sound", event.target.checked);
+};
 
-  const language =
-    localStorage.getItem("jindo-language") || "ar";
+$("onlineStatusToggle").onchange = event => {
+  localStorage.setItem("jindo-online", event.target.checked);
+};
 
-  $("themeSelect").value = theme;
-  $("languageSelect").value = language;
+$("lastSeenToggle").onchange = event => {
+  localStorage.setItem("jindo-lastseen", event.target.checked);
+};
 
-  applyTheme(theme);
-
-  document.documentElement.lang = language;
-  document.documentElement.dir =
-    language === "ar" ? "rtl" : "ltr";
-}
-
-
-// Local preference switches
-[
-  "notificationsToggle",
-  "soundToggle",
-  "onlineToggle",
-  "lastSeenToggle"
-].forEach(id => {
-  const saved = localStorage.getItem("jindo-" + id);
-
-  if (saved !== null) {
-    $(id).checked = saved === "true";
-  }
-
-  $(id).onchange = () => {
-    localStorage.setItem(
-      "jindo-" + id,
-      String($(id).checked)
-    );
-  };
-});
-
-
-// Close modals
 document.querySelectorAll("[data-close]").forEach(button => {
-  button.onclick = () => {
-    const modal = button.closest(".modal");
-    if (modal) modal.classList.add("hidden");
-  };
+  button.addEventListener("click", () => {
+    hideModal(button.dataset.close);
+  });
 });
 
+loadSavedTheme();
+loadSavedLanguage();
 
-// Settings logout
-$("settingsLogoutBtn").onclick = async () => {
-  $("settingsModal").classList.add("hidden");
-  await db.auth.signOut();
-};
+// ========================================
+// JiNDO Chat - Part 6
+// Sidebar, Navigation & Interface
+// ========================================
 
-
-// Initialize settings
-restoreSettings();
-/* ==========================================
-   Part 7: Navigation & Interface
-   ========================================== */
-
-// Open and close sidebar
+// فتح وإغلاق القائمة الجانبية
 $("menuBtn").onclick = () => {
   $("sidebar").classList.toggle("open");
 };
 
+$("backBtn").onclick = closeConversation;
 
-// Close sidebar when clicking outside
-document.addEventListener("click", event => {
-  const sidebar = $("sidebar");
-  const menuBtn = $("menuBtn");
+// إغلاق القائمة عند اختيار صديق
+const originalOpenConversation = openConversation;
 
-  if (
-    sidebar.classList.contains("open") &&
-    !sidebar.contains(event.target) &&
-    !menuBtn.contains(event.target)
-  ) {
-    sidebar.classList.remove("open");
+openConversation = async function(friend) {
+  await originalOpenConversation(friend);
+  $("sidebar").classList.remove("open");
+};
+
+// تحديث البيانات
+$("refreshFriendsBtn").onclick = refreshFriends;
+$("refreshRequestsBtn").onclick = refreshFriends;
+
+// البحث عن GIF
+$("gifSearch").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    searchJindoGifs();
   }
 });
 
+async function searchJindoGifs() {
+  const query = $("gifSearch").value.trim();
+  const results = $("gifResults");
 
-// Open conversation from friends list
-function createFriendItem(friend) {
-  const button = document.createElement("button");
-
-  button.className = "friend-item";
-  button.type = "button";
-
-  const avatar = document.createElement("span");
-  avatar.className = "friend-avatar";
-  avatar.textContent =
-    friend.display_name?.charAt(0).toUpperCase() || "?";
-
-  const details = document.createElement("span");
-
-  const name = document.createElement("strong");
-  name.textContent = friend.display_name || "مستخدم";
-
-  const code = document.createElement("small");
-  code.textContent = friend.user_code || "";
-
-  details.append(name, code);
-  button.append(avatar, details);
-
-  button.onclick = () => openConversation(friend);
-
-  return button;
-}
-
-
-// Close conversation
-function closeConversation() {
-  selectedUser = null;
-
-  if (messageTimer) {
-    clearInterval(messageTimer);
-    messageTimer = null;
+  if (!query) {
+    results.textContent = "اكتب كلمة للبحث عن GIF.";
+    return;
   }
 
-  $("conversation").classList.add("hidden");
-  $("welcome").classList.remove("hidden");
+  results.textContent =
+    "البحث عن GIF يحتاج ربط خدمة GIF بمفتاح API. سنضيفه بعد تجهيز باقي الملفات.";
 }
 
-
-// Refresh current chat
-$("chatMenuBtn").onclick = () => {
-  if (selectedUser) {
-    loadMessages();
-  }
-};
-
-
-// Welcome account button
-$("welcomeAccount").onclick = () => {
-  $("accountBtn").click();
-};
-
-
-// Build emoji picker
-buildEmojiPicker();
-
-
-// Start application
-initializeApp();
-/* ==========================================
-   Part 8: JiNDO Voice & Video Calls
-   ========================================== */
-
-let jindoPeer = null;
-let jindoStream = null;
-let jindoCallId = null;
-let jindoCallType = "audio";
-let jindoProcessedSignals = new Set();
-let jindoRemoteReady = false;
-let jindoPendingCandidates = [];
-let jindoPolling = false;
-
-const jindoCallConfig = {
-  iceServers: [
-    { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" }
-  ]
-};
-
-
-// Create call interface
-function createCallInterface() {
-  if ($("jindoCallBox")) return;
-
-  const box = document.createElement("div");
-  box.id = "jindoCallBox";
-
-  box.style.cssText = `
-    position:fixed;
-    inset:0;
-    z-index:99999;
-    background:#101010;
-    color:white;
-    display:none;
-    flex-direction:column;
-    align-items:center;
-    justify-content:center;
-    gap:20px;
-    padding:20px;
-  `;
-
-  box.innerHTML = `
-    <h2 id="jindoCallTitle">JiNDO Call</h2>
-    <p id="jindoCallStatus">جاري الاتصال...</p>
-
-    <video id="jindoRemoteVideo"
-      autoplay playsinline
-      style="width:100%;max-width:600px;max-height:55vh;
-      background:#222;border-radius:15px;object-fit:contain">
-    </video>
-
-    <video id="jindoLocalVideo"
-      autoplay muted playsinline
-      style="width:130px;height:170px;position:absolute;
-      bottom:110px;right:20px;background:#333;
-      border-radius:12px;object-fit:cover">
-    </video>
-
-    <button id="jindoHangup"
-      style="background:#ef4444;color:white;border:0;
-      padding:15px 35px;border-radius:30px;font-size:18px">
-      إنهاء المكالمة
-    </button>
-  `;
-
-  document.body.appendChild(box);
-
-  $("jindoHangup").onclick = endJindoCall;
-}
-
-
-// Send signal to Supabase
-async function sendJindoSignal(type, data = {}) {
-  if (!currentUser || !selectedUser || !jindoCallId) {
-    throw new Error("بيانات المكالمة غير مكتملة.");
-  }
-
-  const { error } = await db
-    .from("call_signals")
-    .insert({
-      sender_id: currentUser.id,
-      receiver_id: selectedUser.id,
-      signal_type: type,
-      signal_data: {
-        ...data,
-        call_id: jindoCallId
-      }
-    });
-
-  if (error) throw error;
-}
-
-
-// Get microphone and camera
-async function getJindoMedia(videoEnabled) {
-  return await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: videoEnabled
+// إغلاق النوافذ عند الضغط خارجها
+document.querySelectorAll(".modal").forEach(modal => {
+  modal.addEventListener("click", event => {
+    if (event.target === modal) {
+      modal.classList.add("hidden");
+    }
   });
-}
+});
 
+// إغلاق نافذة الإيموجي وGIF عند فتح محادثة
+const previousBuildEmojiPicker = buildEmojiPicker;
+previousBuildEmojiPicker();
 
-// Prepare connection
-async function prepareJindoPeer(videoEnabled) {
-  jindoPeer = new RTCPeerConnection(jindoCallConfig);
+// منع إرسال رسالة فارغة
+$("messageInput").addEventListener("input", () => {
+  $("sendMessageBtn").disabled =
+    $("messageInput").value.trim().length === 0;
+});
 
-  jindoRemoteReady = false;
-  jindoPendingCandidates = [];
-
-  jindoPeer.onicecandidate = async event => {
-    if (event.candidate) {
-      try {
-        await sendJindoSignal("ice", {
-          candidate: event.candidate
-        });
-      } catch (error) {
-        console.error(error);
-      }
-    }
-  };
-
-  jindoPeer.ontrack = event => {
-    $("jindoRemoteVideo").srcObject = event.streams[0];
-  };
-
-  jindoPeer.onconnectionstatechange = () => {
-    const state = jindoPeer.connectionState;
-
-    if (state === "connected") {
-      $("jindoCallStatus").textContent = "تم الاتصال 💚";
-    }
-
-    if (state === "failed" || state === "disconnected") {
-      $("jindoCallStatus").textContent =
-        "الاتصال غير مستقر. حاول الاتصال مرة أخرى.";
-    }
-  };
-
-  jindoStream = await getJindoMedia(videoEnabled);
-
-  jindoStream.getTracks().forEach(track => {
-    jindoPeer.addTrack(track, jindoStream);
-  });
-
-  $("jindoLocalVideo").srcObject = jindoStream;
-
-  $("jindoLocalVideo").style.display =
-    videoEnabled ? "block" : "none";
-
-  $("jindoRemoteVideo").style.display =
-    videoEnabled ? "block" : "none";
-
-  $("jindoCallBox").style.display = "flex";
-}
-
-
-// Apply received ICE candidates
-async function applyPendingJindoCandidates() {
-  if (!jindoPeer || !jindoRemoteReady) return;
-
-  for (const candidate of jindoPendingCandidates) {
-    try {
-      await jindoPeer.addIceCandidate(
-        new RTCIceCandidate(candidate)
-      );
-    } catch (error) {
-      console.error("ICE:", error);
-    }
-  }
-
-  jindoPendingCandidates = [];
-}
-
-
-// Start a call
-async function startJindoCall(type) {
-  if (!currentUser || !selectedUser) {
-    notify("افتح محادثة مع صديق أولاً.");
-    return;
-  }
-
-  if (jindoPeer) {
-    notify("هناك مكالمة جارية بالفعل.");
-    return;
-  }
-
-  try {
-    jindoCallType = type;
-    jindoCallId = crypto.randomUUID();
-
-    await prepareJindoPeer(type === "video");
-
-    $("jindoCallTitle").textContent =
-      type === "video" ? "مكالمة فيديو" : "مكالمة صوتية";
-
-    $("jindoCallStatus").textContent = "جاري الاتصال...";
-
-    const offer = await jindoPeer.createOffer();
-
-    await jindoPeer.setLocalDescription(offer);
-
-    await sendJindoSignal("offer", {
-      description: offer,
-      call_type: type
-    });
-
-  } catch (error) {
-    notify("تعذر بدء المكالمة: " + error.message);
-    await endJindoCall();
+// إخفاء زر الرجوع على الشاشات الكبيرة
+function updateMobileLayout() {
+  if (window.innerWidth > 800) {
+    $("sidebar").classList.remove("open");
   }
 }
 
+window.addEventListener("resize", updateMobileLayout);
 
-// Receive an incoming offer
-async function receiveJindoOffer(signal) {
-  if (jindoPeer) return;
-
-  const accepted = confirm(
-    "لديك مكالمة واردة. هل تريد الرد؟"
-  );
-
-  if (!accepted) {
-    jindoCallId = signal.signal_data?.call_id;
-    selectedUser = {
-      id: signal.sender_id
-    };
-
-    await sendJindoSignal("hangup", {});
-    jindoCallId = null;
-    selectedUser = null;
-    return;
-  }
-
-  const { data: friend, error } = await db
-    .from("profiles")
-    .select("id, display_name, user_code")
-    .eq("id", signal.sender_id)
-    .single();
-
-  if (error) {
-    notify("تعذر العثور على صاحب المكالمة.");
-    return;
-  }
-
-  selectedUser = friend;
-  jindoCallId = signal.signal_data.call_id;
-  jindoCallType =
-    signal.signal_data.call_type || "audio";
-
-  try {
-    await prepareJindoPeer(jindoCallType === "video");
-
-    $("jindoCallTitle").textContent =
-      jindoCallType === "video"
-        ? "مكالمة فيديو"
-        : "مكالمة صوتية";
-
-    await jindoPeer.setRemoteDescription(
-      new RTCSessionDescription(
-        signal.signal_data.description
-      )
-    );
-
-    jindoRemoteReady = true;
-    await applyPendingJindoCandidates();
-
-    const answer = await jindoPeer.createAnswer();
-
-    await jindoPeer.setLocalDescription(answer);
-
-    await sendJindoSignal("answer", {
-      description: answer
-    });
-
-  } catch (error) {
-    notify("تعذر الرد على المكالمة: " + error.message);
-    await endJindoCall();
-  }
-}
-
-
-// Process incoming signals
-async function processJindoSignal(signal) {
-  if (jindoProcessedSignals.has(signal.id)) return;
-
-  jindoProcessedSignals.add(signal.id);
-
-  const data = signal.signal_data || {};
-
-  if (signal.signal_type === "offer") {
-    if (jindoPeer) return;
-
-    await receiveJindoOffer(signal);
-    return;
-  }
-
-  if (!jindoPeer || data.call_id !== jindoCallId) {
-    return;
-  }
-
-  if (signal.signal_type === "answer") {
-    if (jindoPeer.signalingState === "have-local-offer") {
-      await jindoPeer.setRemoteDescription(
-        new RTCSessionDescription(data.description)
-      );
-
-      jindoRemoteReady = true;
-      await applyPendingJindoCandidates();
-    }
-  }
-
-  if (signal.signal_type === "ice" && data.candidate) {
-    if (jindoRemoteReady) {
-      await jindoPeer.addIceCandidate(
-        new RTCIceCandidate(data.candidate)
-      );
-    } else {
-      jindoPendingCandidates.push(data.candidate);
-    }
-  }
-
-  if (signal.signal_type === "hangup") {
-    await endJindoCall(false);
-    notify("انتهت المكالمة.");
-  }
-}
-
-
-// Check for incoming signals
-async function checkJindoSignals() {
-  if (!currentUser || jindoPolling) return;
-
-  jindoPolling = true;
-
-  try {
-    const { data, error } = await db
-      .from("call_signals")
-      .select("*")
-      .eq("receiver_id", currentUser.id)
-      .order("created_at", { ascending: true })
-      .limit(30);
-
-    if (error) throw error;
-
-    for (const signal of data || []) {
-      if (jindoProcessedSignals.has(signal.id)) continue;
-
-      try {
-        await processJindoSignal(signal);
-      } catch (error) {
-        console.error("Call signal:", error);
-      }
-    }
-
-  } catch (error) {
-    console.error("Signal polling:", error);
-  } finally {
-    jindoPolling = false;
-  }
-}
-
-
-// End call
-async function endJindoCall(sendHangup = true) {
-  if (sendHangup && jindoPeer && jindoCallId) {
-    try {
-      await sendJindoSignal("hangup", {});
-    } catch (error) {
-      console.error(error);
-    }
-  }
-
-  if (jindoPeer) {
-    jindoPeer.close();
-    jindoPeer = null;
-  }
-
-  if (jindoStream) {
-    jindoStream.getTracks().forEach(track => track.stop());
-    jindoStream = null;
-  }
-
-  $("jindoCallBox").style.display = "none";
-  $("jindoRemoteVideo").srcObject = null;
-  $("jindoLocalVideo").srcObject = null;
-
-  jindoCallId = null;
-  jindoRemoteReady = false;
-  jindoPendingCandidates = [];
-}
-
-
-// Connect existing buttons
-$("voiceCallBtn").onclick = () => {
-  startJindoCall("audio");
-};
-
-$("videoCallBtn").onclick = () => {
-  startJindoCall("video");
-};
-
-
-// Start checking for incoming calls
-createCallInterface();
-
-setInterval(checkJindoSignals, 1500);
+console.log("JiNDO Chat: Interface ready.");

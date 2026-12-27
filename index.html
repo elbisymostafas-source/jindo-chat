@@ -4,292 +4,234 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JiNDO Chat</title>
   <meta name="theme-color" content="#00d879">
-  <meta name="description" content="JiNDO Chat - تواصل مع أصدقائك">
+  <meta name="description" content="JiNDO Chat - تواصل مع أصدقائك باستخدام كودك الخاص">
+  <title>JiNDO Chat</title>
+
   <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="./icon.png" type="image/png">
-  <link rel="apple-touch-icon" href="./icon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="./icon.png">
+  <link rel="stylesheet" href="./style.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase-config.js"></script>
+  <script src="./script.js" defer></script>
 </head>
 
 <body>
-<div class="app">
+  <div class="app">
 
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <div class="brand-icon">J</div>
-      <div>
-        <h2>JiNDO <span>Chat</span></h2>
-        <small>Connect your world</small>
-      </div>
-      <button class="icon-btn" id="settingsBtn" title="الإعدادات">⚙️</button>
-    </div>
-
-    <div class="profile-card" id="guestAccount">
-      <div class="avatar" id="profileAvatar">J</div>
-      <div class="profile-info">
-        <h3 id="profileName">زائر</h3>
-        <p id="profileCode">غير مسجل</p>
-      </div>
-    </div>
-
-    <div class="profile-card hidden" id="myAccount">
-      <div class="avatar" id="profileAvatar2">J</div>
-      <div class="profile-info">
-        <h3 id="profileName2">مستخدم</h3>
-        <p id="profileCode2">JND-000000</p>
-      </div>
-    </div>
-
-    <div class="sidebar-actions">
-      <button class="primary-btn" id="accountBtn">تسجيل الدخول / إنشاء حساب</button>
-      <button class="secondary-btn" id="myCodeBtn">🪪 كود حسابي</button>
-      <button class="secondary-btn" id="searchBtn">🔎 البحث عن مستخدم</button>
-      <button class="secondary-btn" id="copyCode">📋 نسخ كودي</button>
-      <button class="secondary-btn hidden" id="logoutBtn">🚪 تسجيل الخروج</button>
-    </div>
-
-    <div class="friends-section">
-
-  <div class="section-heading">
-    <h3>👥 طلبات الصداقة</h3>
-    <button class="icon-btn" id="refreshRequestsBtn" title="تحديث">↻</button>
-  </div>
-
-  <div id="friendRequestsList">
-    <p class="empty">لا توجد طلبات صداقة جديدة</p>
-  </div>
-
-  <div class="section-heading">
-    <h3>💬 المحادثات</h3>
-    <button class="icon-btn" id="refreshFriendsBtn" title="تحديث">↻</button>
-  </div>
-
-  <div id="friendsList">
-    <p class="empty">لا توجد محادثات حتى الآن</p>
-  </div>
-
-</div>
-    <div class="sidebar-footer">
-      <button class="secondary-btn" id="installBtn">⬇ تثبيت JiNDO Chat</button>
-      <small>JiNDO Chat © 2026</small>
-    </div>
-  </aside>
-
-  <main class="main-area">
-    <header class="topbar">
-      <button id="menuBtn" class="menu-btn">☰</button>
-      <h2>JiNDO Chat</h2>
-      <button class="icon-btn" id="topSettingsBtn" title="الإعدادات">⚙️</button>
-      <span class="online-dot"></span>
-    </header>
-
-    <section class="welcome" id="welcome">
-      <div class="welcome-logo">J</div>
-      <h1>مرحباً بك في <span>JiNDO Chat</span></h1>
-      <p>تواصل مع أصدقائك باستخدام كودك الخاص.</p>
-      <button class="primary-btn" id="welcomeAccount">إنشاء حساب أو تسجيل الدخول</button>
-      <small>بدون رقم هاتف أو شريحة SIM 💚</small>
-    </section>
-
-    <section class="conversation hidden" id="conversation">
-      <div class="chat-header">
-        <div class="avatar" id="friendAvatar">J</div>
-        <div class="friend-info">
-          <h3 id="friendName">اسم المستخدم</h3>
-          <p id="friendCode">JND-000000</p>
+    <aside class="sidebar" id="sidebar">
+      <header class="brand">
+        <div class="brand-icon">J</div>
+        <div>
+          <h2>JiNDO <span>Chat</span></h2>
+          <small>Connect your world</small>
         </div>
-        <div class="chat-actions">
-          <button class="icon-btn" id="voiceCallBtn" title="اتصال صوتي">📞</button>
-          <button class="icon-btn" id="videoCallBtn" title="اتصال فيديو">📹</button>
-          <button class="icon-btn" id="chatMenuBtn" title="المزيد">⋮</button>
+        <button id="settingsBtn" class="icon-btn" aria-label="الإعدادات">⚙️</button>
+      </header>
+
+      <section class="account-card">
+        <div id="guestAccount">
+          <div class="avatar">J</div>
+          <h3>مرحباً بك</h3>
+          <p>سجل الدخول للبدء</p>
+          <button id="accountBtn" class="primary-btn">تسجيل الدخول / إنشاء حساب</button>
         </div>
-      </div>
 
-      <div class="messages" id="messages">
-        <p class="empty">ابدأ المحادثة الآن!</p>
-      </div>
-
-      <div class="emoji-panel hidden" id="emojiPanel">
-        <div class="emoji-list" id="emojiList">
-          😀 😃 😄 😁 😆 😅 😂 🙂 🙃 😉 😊 😍 🥰 😎
-          🤩 😘 😭 😢 😡 👍 👎 👋 🙏 ❤️ 💚 💙 🔥 🎮
+        <div id="myAccount" class="hidden">
+          <div class="avatar" id="profileAvatar2">J</div>
+          <h3 id="profileName2">مستخدم</h3>
+          <p id="profileCode2">JND-000000</p>
+          <button id="myCodeBtn" class="secondary-btn">🪪 كود حسابي</button>
+          <button id="copyMyCode" class="secondary-btn">📋 نسخ كودي</button>
+          <button id="logoutBtn" class="danger-btn">🚪 تسجيل الخروج</button>
         </div>
-      </div>
+      </section>
 
-      <div class="gif-panel hidden" id="gifPanel">
-        <input id="gifSearch" type="text" placeholder="ابحث عن GIF...">
-        <div id="gifResults">
-          <p>ابحث عن صورة GIF لإضافتها إلى رسالتك.</p>
+      <section class="sidebar-section">
+        <div class="section-heading">
+          <h3>👥 طلبات الصداقة</h3>
+          <button id="refreshRequestsBtn" class="icon-btn">↻</button>
         </div>
+        <div id="friendRequestsList">
+          <p class="empty">سجل الدخول لعرض الطلبات</p>
+        </div>
+      </section>
+
+      <section class="sidebar-section friends-section">
+        <div class="section-heading">
+          <h3>💬 المحادثات</h3>
+          <button id="refreshFriendsBtn" class="icon-btn">↻</button>
+        </div>
+        <div id="friendsList">
+          <p class="empty">سجل الدخول لعرض أصدقائك</p>
+        </div>
+      </section>
+
+      <div class="sidebar-bottom">
+        <button id="searchBtn" class="primary-btn">🔎 البحث عن مستخدم</button>
+        <button id="copyCode" class="secondary-btn">📋 نسخ كودي</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button id="menuBtn" class="icon-btn">☰</button>
+        <h2>JiNDO Chat</h2>
+        <button id="mobileSettingsBtn" class="icon-btn">⚙️</button>
+      </header>
+
+      <section id="welcome" class="welcome-screen">
+        <div class="welcome-logo">J</div>
+        <h1>مرحباً بك في JiNDO Chat</h1>
+        <p>تواصل مع أصدقائك باستخدام كودك الخاص.</p>
+        <button id="welcomeAccount" class="primary-btn">
+          إنشاء حساب أو تسجيل الدخول
+        </button>
+        <small>بدون رقم هاتف أو شريحة SIM 💚</small>
+      </section>
+
+      <section id="conversation" class="conversation hidden">
+        <header class="chat-header">
+          <button id="backBtn" class="icon-btn">❮</button>
+          <div class="chat-user">
+            <div class="avatar" id="friendAvatar">J</div>
+            <div>
+              <h3 id="friendName">اسم المستخدم</h3>
+              <small id="friendCode">JND-000000</small>
+            </div>
+          </div>
+          <div class="chat-actions">
+            <button id="voiceCallBtn" class="icon-btn" title="مكالمة صوتية">📞</button>
+            <button id="videoCallBtn" class="icon-btn" title="مكالمة فيديو">📹</button>
+            <button id="chatMenuBtn" class="icon-btn">⋮</button>
+          </div>
+        </header>
+
+        <div id="messages" class="messages">
+          <p class="empty">ابدأ المحادثة الآن! 👋</p>
+        </div>
+
+        <div id="emojiPanel" class="tool-panel hidden">
+          <div id="emojiList"></div>
+        </div>
+
+        <div id="gifPanel" class="tool-panel hidden">
+          <input id="gifSearch" type="search" placeholder="ابحث عن GIF...">
+          <div id="gifResults"></div>
+        </div>
+
+        <footer class="message-composer">
+          <button id="emojiBtn" class="icon-btn">😊</button>
+          <button id="gifBtn" class="icon-btn">GIF</button>
+          <button id="attachBtn" class="icon-btn">📎</button>
+          <input id="imageInput" type="file" accept="image/*" hidden>
+          <input id="messageInput" type="text" placeholder="اكتب رسالتك...">
+          <button id="voiceMessageBtn" class="icon-btn">🎤</button>
+          <button id="sendMessageBtn" class="primary-btn">إرسال ➤</button>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <!-- Account Modal -->
+  <div id="accountModal" class="modal hidden">
+    <div class="modal-content">
+      <button class="modal-close" data-close="accountModal">×</button>
+      <h2 id="authTitle">إنشاء حساب جديد</h2>
+
+      <div id="registerFields">
+        <input id="regName" type="text" placeholder="اسم المستخدم">
+        <input id="regEmail" type="email" placeholder="البريد الإلكتروني">
+        <input id="regPassword" type="password" placeholder="كلمة المرور">
       </div>
 
-      <div class="message-input">
-        <button class="icon-btn" id="emojiBtn" title="إيموجي">😊</button>
-        <button class="icon-btn" id="gifBtn" title="GIF">GIF</button>
-        <button class="icon-btn" id="attachBtn" title="إرفاق صورة">📎</button>
-        <input type="file" id="imageInput" accept="image/*" hidden>
-        <input type="text" id="messageInput" placeholder="اكتب رسالتك..." maxlength="5000">
-        <button class="icon-btn" id="voiceMessageBtn" title="رسالة صوتية">🎤</button>
-        <button class="send-btn" id="sendMessageBtn">إرسال ➤</button>
+      <div id="loginFields" class="hidden">
+        <input id="loginEmail" type="email" placeholder="البريد الإلكتروني">
+        <input id="loginPassword" type="password" placeholder="كلمة المرور">
       </div>
-    </section>
-  </main>
-</div>
 
-<!-- Account Modal -->
-<div class="modal hidden" id="accountModal">
-  <div class="modal-box">
-    <button class="close" data-close="accountModal">×</button>
-    <div class="modal-logo">J</div>
-    <h2>JiNDO Chat</h2>
-    <h3 id="authTitle">إنشاء حساب جديد</h3>
-
-    <div id="registerFields">
-      <input type="text" id="regName" placeholder="اسم المستخدم" autocomplete="name">
-      <input type="email" id="regEmail" placeholder="البريد الإلكتروني" autocomplete="email">
-      <input type="password" id="regPassword" placeholder="كلمة المرور" autocomplete="new-password">
+      <p id="authMessage"></p>
+      <button id="registerBtn" class="primary-btn">إنشاء حساب</button>
+      <button id="loginBtn" class="primary-btn hidden">تسجيل الدخول</button>
+      <button id="switchAuth" class="text-btn">لدي حساب بالفعل؟ تسجيل الدخول</button>
     </div>
+  </div>
 
-    <div id="loginFields" class="hidden">
-      <input type="email" id="loginEmail" placeholder="البريد الإلكتروني">
-      <input type="password" id="loginPassword" placeholder="كلمة المرور">
+  <!-- Search Modal -->
+  <div id="searchModal" class="modal hidden">
+    <div class="modal-content">
+      <button class="modal-close" data-close="searchModal">×</button>
+      <h2>🔎 البحث عن مستخدم</h2>
+      <p>اكتب كود المستخدم الذي تريد البحث عنه.</p>
+      <input id="searchCode" type="text" placeholder="JND-000000">
+      <button id="findUserBtn" class="primary-btn">بحث</button>
+      <p id="searchResult"></p>
+      <button id="sendFriendRequestBtn" class="primary-btn hidden">➕ إرسال طلب صداقة</button>
     </div>
-
-    <button class="primary-btn" id="registerBtn">إنشاء حساب</button>
-    <button class="primary-btn hidden" id="loginBtn">تسجيل الدخول</button>
-    <button class="switch-auth" id="switchAuth">لدي حساب بالفعل؟ تسجيل الدخول</button>
-    <p id="authMessage" class="auth-message"></p>
   </div>
-</div>
 
-<!-- Search Modal -->
-<div class="modal hidden" id="searchModal">
-  <div class="modal-box">
-    <button class="close" data-close="searchModal">×</button>
-    <h2>🔎 البحث عن مستخدم</h2>
-    <p>اكتب كود المستخدم الذي تريد البحث عنه.</p>
-    <input type="text" id="searchCode" placeholder="JND-123456">
-    <button class="primary-btn" id="findUserBtn">بحث</button>
-    <p id="searchResult" class="search-result"></p>
-    <button class="secondary-btn hidden" id="sendFriendRequestBtn">➕ إرسال طلب صداقة</button>
+  <!-- Code Modal -->
+  <div id="codeModal" class="modal hidden">
+    <div class="modal-content">
+      <button class="modal-close" data-close="codeModal">×</button>
+      <h2>🪪 كود حسابك</h2>
+      <p>شارك هذا الكود مع أصدقائك.</p>
+      <h2 id="displayMyCode">JND-000000</h2>
+      <button id="copyMyCodeModal" class="primary-btn">نسخ الكود</button>
+    </div>
   </div>
-</div>
 
-<!-- My Code Modal -->
-<div class="modal hidden" id="codeModal">
-  <div class="modal-box">
-    <button class="close" data-close="codeModal">×</button>
-    <h2>🪪 كود حسابك</h2>
-    <p>شارك هذا الكود مع أصدقائك.</p>
-    <h2 class="user-code" id="displayMyCode">JND-000000</h2>
-    <button class="primary-btn" id="copyMyCode">نسخ الكود</button>
-  </div>
-</div>
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-content settings-content">
+      <button class="modal-close" data-close="settingsModal">×</button>
+      <h2>⚙️ إعدادات JiNDO Chat</h2>
 
-<!-- Settings Modal -->
-<div class="modal hidden" id="settingsModal">
-  <div class="modal-box settings-box">
-    <button class="close" data-close="settingsModal">×</button>
-    <h2>⚙️ إعدادات JiNDO Chat</h2>
-
-    <div class="settings-group">
       <h3>👤 الحساب الشخصي</h3>
       <label for="settingsName">تغيير الاسم</label>
-      <input id="settingsName" type="text" placeholder="اكتب اسمك الجديد">
-      <button class="primary-btn" id="saveNameBtn">حفظ الاسم</button>
-      <label for="settingsAvatar">تغيير صورة الحساب</label>
-      <input id="settingsAvatar" type="file" accept="image/*">
-    </div>
+      <input id="settingsName" type="text" placeholder="اسمك الجديد">
+      <button id="saveNameBtn" class="primary-btn">حفظ الاسم</button>
 
-    <div class="settings-group">
       <h3>🎨 المظهر</h3>
-      <label for="themeSelect">اختيار اللون</label>
-      <select id="themeSelect">
-        <option value="dark">داكن 🌙</option>
-        <option value="light">فاتح ☀️</option>
-      </select>
-    </div>
+      <div class="settings-row">
+        <button id="darkThemeBtn" class="secondary-btn">داكن 🌙</button>
+        <button id="lightThemeBtn" class="secondary-btn">فاتح ☀️</button>
+      </div>
 
-    <div class="settings-group">
       <h3>🌐 اللغة</h3>
       <select id="languageSelect">
         <option value="ar">العربية</option>
         <option value="en">English</option>
       </select>
-    </div>
 
-    <div class="settings-group">
       <h3>🔔 الإشعارات</h3>
-      <label class="setting-row">
-        <span>إشعارات الرسائل</span>
-        <input type="checkbox" id="notificationsToggle" checked>
-      </label>
-      <label class="setting-row">
-        <span>صوت الإشعارات</span>
-        <input type="checkbox" id="soundToggle" checked>
-      </label>
-    </div>
+      <label><input id="notificationsToggle" type="checkbox"> إشعارات الرسائل</label>
+      <label><input id="soundToggle" type="checkbox"> صوت الإشعارات</label>
 
-    <div class="settings-group">
       <h3>🔒 الخصوصية</h3>
-      <label class="setting-row">
-        <span>إظهار حالة الاتصال</span>
-        <input type="checkbox" id="onlineToggle" checked>
-      </label>
-      <label class="setting-row">
-        <span>إظهار آخر ظهور</span>
-        <input type="checkbox" id="lastSeenToggle" checked>
-      </label>
+      <label><input id="onlineStatusToggle" type="checkbox"> إظهار حالة الاتصال</label>
+      <label><input id="lastSeenToggle" type="checkbox"> إظهار آخر ظهور</label>
+
+      <button id="settingsLogoutBtn" class="danger-btn">🚪 تسجيل الخروج</button>
     </div>
-
-    <button class="secondary-btn" id="settingsLogoutBtn">🚪 تسجيل الخروج</button>
   </div>
-</div>
 
-<!-- Scripts -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-config.js"></script>
-<script src="script.js"></script>
+  <script>
+    document.querySelectorAll("[data-close]").forEach(button => {
+      button.addEventListener("click", () => {
+        document.getElementById(button.dataset.close)?.classList.add("hidden");
+      });
+    });
 
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", async () => {
-    try {
-      await navigator.serviceWorker.register("./service-worker.js");
-    } catch (error) {
-      console.error("Service Worker error:", error);
-    }
-  });
-}
+    const installButton = document.getElementById("installBtn");
+    let installPrompt = null;
 
-let installPrompt = null;
-const installButton = document.getElementById("installBtn");
-
-window.addEventListener("beforeinstallprompt", event => {
-  event.preventDefault();
-  installPrompt = event;
-  installButton.classList.remove("hidden");
-});
-
-installButton.addEventListener("click", async () => {
-  if (!installPrompt) {
-    alert("يمكنك تثبيت التطبيق من قائمة المتصفح إذا كان التثبيت متاحًا.");
-    return;
-  }
-  installPrompt.prompt();
-  const result = await installPrompt.userChoice;
-  if (result.outcome === "accepted") {
-    installButton.textContent = "تم طلب تثبيت التطبيق";
-  }
-  installPrompt = null;
-});
-
-window.addEventListener("appinstalled", () => {
-  installButton.textContent = "JiNDO Chat مثبت";
-  installButton.disabled = true;
-});
-</script>
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      installPrompt = event;
+      if (installButton) installButton.classList.remove("hidden");
+    });
+  </script>
 </body>
 </html>

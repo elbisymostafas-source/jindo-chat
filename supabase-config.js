@@ -2,7 +2,6 @@
 // JiNDO Chat - Supabase Configuration
 
 const SUPABASE_URL = "https://lcerxypbilporcvyxwxn.supabase.co";
-
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_7XnhtdgJ7nm7z1owVCPpAA_tO5QQVtg";
 
 if (
@@ -12,16 +11,17 @@ if (
   console.error("يرجى إعداد رابط ومفتاح Supabase.");
 } else {
   window.db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_PUBLISHABLE_KEY,
-  {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-      storage: window.localStorage
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY,
+    {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: window.localStorage
+      }
     }
-  }
-);
+  );
+
   console.log("JiNDO Chat: Supabase initialized.");
 }
