@@ -704,32 +704,86 @@ async function sendMessage() {
 }
 
 // Emoji picker
-const jindoEmojis = [
-  "😀","😃","😄","😁","😆","😅","😂","🤣",
-  "😊","😍","🥰","😘","😎","🤩","🥳","😭",
-  "😡","🤔","🤯","😴","👋","👍","👎","👏",
-  "🙏","❤️","💚","🔥","⭐","🎮","🎯","🚀",
-  "⚽","🏆","💯","💻","🎉","😈","🤝","✨"
-];
+const jindoEmojiGroups = {
+  "الكل": "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😍 🥰 😘 😋 😎 🤩 🥳 😏 😭 😢 😡 🤬 🤔 🤯 😴 🤗 🤫 🥱 😱 🤒 🤧 😇 👻 💀 🤖 👽",
+  "الوجوه": "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😍 🥰 😘 😋 😎 🤩 🥳 😏 😭 😢 😡 🤬 🤔 🤯 😴 🤗 🤫 🥱 😱 🤒 🤧",
+  "الحيوانات": "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🦋 🐌 🐞 🐢 🐍 🦎 🐙 🦀 🐬 🐳 🦈 🐊 🐘 🦒 🦓 🦍 🐪 🐫",
+  "الطعام": "🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🍆 🥦 🥕 🌽 🌶️ 🥒 🥬 🥔 🍞 🥐 🥨 🧀 🍕 🍔 🍟 🌭 🍿 🥓 🍗 🍖 🌮 🌯 🥪 🍜 🍝 🍣 🍱 🍰 🎂 🍩 🍪 🍫 🍭 ☕ 🧃",
+  "الألعاب": "🎮 🕹️ 🎯 🎲 ♟️ 🧩 🎰 🏆 🥇 🥈 🥉 🏅 🎖️ ⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🥊 🥋 🛹 🎿 🏹",
+  "الطبيعة": "🌍 🌎 🌏 🌙 ☀️ ⭐ 🌟 ✨ ⚡ 🔥 🌈 ☁️ ⛈️ 🌧️ ❄️ ☃️ 🌊 🌸 🌹 🌺 🌻 🌼 🌷 🍀 🌳 🌴 🌵 🍁 🍂",
+  "القلوب": "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 💕 💞 💓 💗 💖 💘 💝 💟 ❣️",
+  "الرموز": "💯 🔥 ✨ 🎉 🎊 🎈 🎁 💎 👑 🚀 💻 📱 📷 🎵 🎶 💡 🔔 ❤️‍🔥 ✔️ ❌ ⚠️ ⛔ 🚫 ♻️ 🔒 🔓"
+};
+
+let jindoActiveEmojiGroup = "الكل";
 
 function buildEmojiPicker() {
-  const container = $("emojiList");
-  if (!container) return;
+  const list = $("emojiList");
+  const categories = $("emojiCategories");
+  const search = $("emojiSearch");
 
-  container.innerHTML = "";
+  if (!list || !categories || !search) return;
 
-  jindoEmojis.forEach(emoji => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = emoji;
+  function renderCategories() {
+    categories.innerHTML = "";
 
-    button.onclick = () => {
-      $("messageInput").value += emoji;
-      $("messageInput").focus();
-    };
+    Object.keys(jindoEmojiGroups).forEach(group => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = group;
+      button.className =
+        group === jindoActiveEmojiGroup ? "active" : "";
 
-    container.appendChild(button);
-  });
+      button.onclick = () => {
+        jindoActiveEmojiGroup = group;
+        search.value = "";
+        renderCategories();
+        renderEmojis();
+      };
+
+      categories.appendChild(button);
+    });
+  }
+
+  function renderEmojis() {
+    list.innerHTML = "";
+
+    const query = search.value.trim().toLowerCase();
+
+    let groups = Object.entries(jindoEmojiGroups);
+
+    if (jindoActiveEmojiGroup !== "الكل" && !query) {
+      groups = groups.filter(([name]) =>
+        name === jindoActiveEmojiGroup
+      );
+    }
+
+    groups.forEach(([name, emojis]) => {
+      if (query && !name.toLowerCase().includes(query)) return;
+
+      emojis.split(" ").filter(Boolean).forEach(emoji => {
+        if (query && !emoji.includes(query)) return;
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = emoji;
+        button.title = emoji;
+
+        button.onclick = () => {
+          const input = $("messageInput");
+          input.value += emoji;
+          input.focus();
+        };
+
+        list.appendChild(button);
+      });
+    });
+  }
+
+  search.oninput = renderEmojis;
+
+  renderCategories();
+  renderEmojis();
 }
 
 $("sendMessageBtn").onclick = sendMessage;
