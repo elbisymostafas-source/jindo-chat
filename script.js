@@ -1084,7 +1084,7 @@ $("menuBtn").onclick = () => {
 $("backBtn").onclick = closeConversation;
 
 // إغلاق القائمة عند اختيار صديق
-const originalOpenConversation = openConversation;
+const openConversationWithSidebar = openConversation;
 
 openConversation = async function(friend) {
   await originalOpenConversation(friend);
@@ -1144,3 +1144,607 @@ function updateMobileLayout() {
 window.addEventListener("resize", updateMobileLayout);
 
 console.log("JiNDO Chat: Interface ready.");
+
+// ========================================
+// JiNDO Chat - 20 Themes System
+// ========================================
+
+const jindoThemes = [
+  {id:"emerald",name:"زمردي",bg:"#071f19",sent:"#087f5b",received:"#174b3c"},
+  {id:"ocean",name:"المحيط",bg:"#071b33",sent:"#1264a3",received:"#183b60"},
+  {id:"sunset",name:"الغروب",bg:"#321b28",sent:"#c34d65",received:"#663346"},
+  {id:"purple",name:"بنفسجي",bg:"#211638",sent:"#7846b8",received:"#40305f"},
+  {id:"rose",name:"وردي",bg:"#351b2a",sent:"#bd477e",received:"#69334f"},
+  {id:"gold",name:"ذهبي",bg:"#302511",sent:"#a97918",received:"#59451f"},
+  {id:"ice",name:"جليدي",bg:"#122b35",sent:"#238ca6",received:"#315360"},
+  {id:"fire",name:"ناري",bg:"#351713",sent:"#c34427",received:"#713326"},
+  {id:"forest",name:"الغابة",bg:"#15251a",sent:"#477d3d",received:"#354b32"},
+  {id:"midnight",name:"منتصف الليل",bg:"#10121d",sent:"#444c85",received:"#292d49"},
+  {id:"neon",name:"نيون",bg:"#111526",sent:"#00a8a8",received:"#39305e"},
+  {id:"lavender",name:"لافندر",bg:"#292238",sent:"#8564bd",received:"#514568"},
+  {id:"coffee",name:"قهوة",bg:"#2b201b",sent:"#966348",received:"#594237"},
+  {id:"sky",name:"سماء",bg:"#172b42",sent:"#468bc5",received:"#344d68"},
+  {id:"cherry",name:"كرز",bg:"#321522",sent:"#b52e50",received:"#652c40"},
+  {id:"mint",name:"نعناع",bg:"#102c28",sent:"#269b83",received:"#315a50"},
+  {id:"silver",name:"فضي",bg:"#252b33",sent:"#667b91",received:"#414c59"},
+  {id:"orange",name:"برتقالي",bg:"#302016",sent:"#d36c24",received:"#71452a"},
+  {id:"cyber",name:"سايبر",bg:"#15152b",sent:"#7546d9",received:"#37375e"},
+  {id:"monochrome",name:"أبيض وأسود",bg:"#171717",sent:"#444444",received:"#303030"}
+];
+
+let selectedJindoTheme = "emerald";
+
+function renderJindoThemes() {
+  const grid = $("chatThemeGrid");
+  if (!grid) return;
+
+  grid.innerHTML = "";
+
+  jindoThemes.forEach(theme => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chat-theme-option";
+    button.dataset.theme = theme.id;
+
+    button.style.background =
+      `linear-gradient(135deg, ${theme.sent}, ${theme.received})`;
+
+    button.innerHTML =
+      `<span>${theme.name}</span><small>معاينة JiNDO Chat</small>`;
+
+    button.onclick = () => {
+      selectedJindoTheme = theme.id;
+      applyJindoTheme(theme.id);
+      renderJindoThemes();
+    };
+
+    if (selectedJindoTheme === theme.id) {
+      button.classList.add("selected");
+    }
+
+    grid.appendChild(button);
+  });
+}
+
+function applyJindoTheme(themeId) {
+  const theme = jindoThemes.find(item => item.id === themeId);
+  if (!theme) return;
+
+  const conversation = $("conversation");
+  if (!conversation) return;
+
+  conversation.style.setProperty("--chat-bg", theme.bg);
+  conversation.style.setProperty("--sent-bg", theme.sent);
+  conversation.style.setProperty("--received-bg", theme.received);
+}
+
+function saveJindoTheme() {
+  const friendId = selectedUser?.id || "default";
+  localStorage.setItem("jindo-theme-" + friendId, selectedJindoTheme);
+  notify("تم حفظ سمة المحادثة!");
+}
+
+function loadJindoTheme() {
+  const friendId = selectedUser?.id || "default";
+  const savedTheme =
+    localStorage.getItem("jindo-theme-" + friendId) || "emerald";
+
+  selectedJindoTheme = savedTheme;
+  applyJindoTheme(savedTheme);
+}
+
+$("chatMenuBtn").onclick = () => {
+  selectedJindoTheme =
+    localStorage.getItem("jindo-theme-" + (selectedUser?.id || "default"))
+    || "emerald";
+
+  renderJindoThemes();
+
+  $("bubbleStyle").value =
+    localStorage.getItem("jindo-bubble-style") || "rounded";
+
+  $("chatFontSize").value =
+    localStorage.getItem("jindo-chat-font-size") || "15";
+
+  $("chatBackground").value =
+    localStorage.getItem("jindo-chat-background") || "plain";
+
+  showModal("chatSettingsModal");
+};
+
+$("saveChatSettings").onclick = () => {
+  saveJindoTheme();
+
+  const conversation = $("conversation");
+
+  conversation.classList.remove(
+    "chat-bubble-classic",
+    "chat-bubble-sharp",
+    "chat-bubble-cloud"
+  );
+
+  const bubble = $("bubbleStyle").value;
+
+  if (bubble !== "rounded") {
+    conversation.classList.add("chat-bubble-" + bubble);
+  }
+
+  conversation.style.setProperty(
+    "--chat-font-size",
+    $("chatFontSize").value + "px"
+  );
+
+  conversation.classList.remove(
+    "chat-bg-dots",
+    "chat-bg-grid",
+    "chat-bg-gradient",
+    "chat-bg-stars"
+  );
+
+  const background = $("chatBackground").value;
+
+  if (background !== "plain") {
+    conversation.classList.add("chat-bg-" + background);
+  }
+
+  localStorage.setItem("jindo-bubble-style", bubble);
+  localStorage.setItem("jindo-chat-font-size", $("chatFontSize").value);
+  localStorage.setItem("jindo-chat-background", background);
+
+  hideModal("chatSettingsModal");
+};
+
+renderJindoThemes();
+// إصلاح تحديث الأصدقاء وطلبات الصداقة
+async function refreshFriends() {
+  if (!currentUser) {
+    notify("سجل الدخول أولاً.");
+    return;
+  }
+
+  await loadFriends();
+  await loadFriendRequests();
+
+  notify("تم تحديث الأصدقاء والطلبات.");
+}
+// تحميل إعدادات المحادثة عند فتحها
+const originalOpenConversation = openConversation;
+
+openConversation = async function(friend) {
+  const result = await openConversationWithSidebar(friend);
+
+  setTimeout(() => {
+    loadJindoTheme();
+
+    const conversation = $("conversation");
+
+    if (!conversation) return;
+
+    const bubble = localStorage.getItem("jindo-bubble-style") || "rounded";
+
+    conversation.classList.remove(
+      "chat-bubble-classic",
+      "chat-bubble-sharp",
+      "chat-bubble-cloud"
+    );
+
+    if (bubble !== "rounded") {
+      conversation.classList.add("chat-bubble-" + bubble);
+    }
+
+    conversation.style.setProperty(
+      "--chat-font-size",
+      (localStorage.getItem("jindo-chat-font-size") || "15") + "px"
+    );
+
+    const background =
+      localStorage.getItem("jindo-chat-background") || "plain";
+
+    conversation.classList.remove(
+      "chat-bg-dots",
+      "chat-bg-grid",
+      "chat-bg-gradient",
+      "chat-bg-stars"
+    );
+
+    if (background !== "plain") {
+      conversation.classList.add("chat-bg-" + background);
+    }
+  }, 200);
+
+  return result;
+};
+
+// ========================================
+// JiNDO Chat - Real-time Call Signaling
+// ========================================
+
+let jindoCallChannel = null;
+
+async function startJindoCallListener() {
+  if (!currentUser) return;
+
+  if (jindoCallChannel) {
+    await db.removeChannel(jindoCallChannel);
+    jindoCallChannel = null;
+  }
+
+  jindoCallChannel = db
+    .channel("jindo-calls-" + currentUser.id)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "call_signals"
+      },
+      payload => {
+        const signal = payload.new;
+
+        if (
+          signal.sender_id === currentUser?.id ||
+          signal.receiver_id === currentUser?.id
+        ) {
+          handleJindoCallSignal(signal);
+        }
+      }
+    )
+    .subscribe(status => {
+      console.log("JiNDO Call connection:", status);
+    });
+}
+
+// تشغيل استقبال المكالمات بعد تحميل الحساب
+const jindoOriginalLoadProfile = loadProfile;
+
+loadProfile = async function(user) {
+  await jindoOriginalLoadProfile(user);
+  await startJindoCallListener();
+};
+
+ // ========================================
+ // JiNDO Chat - WebRTC Call Engine
+ // ========================================
+
+let jindoCurrentCall = null;
+let jindoLocalStream = null;
+let jindoPeer = null;
+
+function createJindoCallId() {
+  return crypto.randomUUID();
+}
+
+async function sendJindoSignal(type, data = {}) {
+  if (!currentUser || !jindoCurrentCall) return;
+
+  const { error } = await db.from("call_signals").insert({
+    sender_id: currentUser.id,
+    receiver_id: jindoCurrentCall.friendId,
+    signal_type: type,
+    signal_data: {
+      callId: jindoCurrentCall.callId,
+      mediaType: jindoCurrentCall.mediaType,
+      ...data
+    }
+  });
+
+  if (error) {
+    console.error("Call signal error:", error.message);
+    notify("تعذر إرسال إشارة المكالمة.");
+  }
+}
+
+async function prepareJindoMedia(mediaType) {
+  try {
+    jindoLocalStream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: mediaType === "video"
+    });
+
+    const localVideo = $("localVideo");
+    localVideo.srcObject = jindoLocalStream;
+    localVideo.classList.toggle("hidden", mediaType !== "video");
+
+    return true;
+  } catch (error) {
+    console.error("Media permission error:", error);
+    notify("اسمح باستخدام الميكروفون والكاميرا من المتصفح.");
+    return false;
+  }
+}
+
+function createJindoPeer() {
+  jindoPeer = new RTCPeerConnection({
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" }
+    ]
+  });
+
+  jindoLocalStream.getTracks().forEach(track => {
+    jindoPeer.addTrack(track, jindoLocalStream);
+  });
+
+  jindoPeer.ontrack = event => {
+    $("remoteVideo").srcObject = event.streams[0];
+  };
+
+  jindoPeer.onicecandidate = event => {
+    if (event.candidate) {
+      sendJindoSignal("candidate", {
+        candidate: event.candidate.toJSON()
+      });
+    }
+  };
+
+  jindoPeer.onconnectionstatechange = () => {
+    $("callStatus").textContent =
+      jindoPeer.connectionState === "connected"
+        ? "المكالمة متصلة"
+        : "حالة الاتصال: " + jindoPeer.connectionState;
+  };
+
+  return jindoPeer;
+}
+
+async function startJindoCall(mediaType) {
+  if (!currentUser || !selectedUser) {
+    notify("افتح محادثة صديق أولاً.");
+    return;
+  }
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    notify("افتح الموقع عبر HTTPS للسماح بالمكالمات.");
+    return;
+  }
+
+  const allowed = await prepareJindoMedia(mediaType);
+  if (!allowed) return;
+
+  jindoCurrentCall = {
+    callId: createJindoCallId(),
+    friendId: selectedUser.id,
+    mediaType,
+    role: "caller"
+  };
+
+  createJindoPeer();
+
+  $("callStatus").textContent = "جاري الاتصال...";
+  $("callOverlay").classList.remove("hidden");
+
+  try {
+    const offer = await jindoPeer.createOffer();
+    await jindoPeer.setLocalDescription(offer);
+
+    await sendJindoSignal("offer", {
+      description: jindoPeer.localDescription.toJSON()
+    });
+  } catch (error) {
+    console.error("Call start error:", error);
+    notify("تعذر بدء المكالمة.");
+    await endJindoCall(false);
+  }
+}
+
+$("voiceCallBtn").onclick = () => startJindoCall("audio");
+$("videoCallBtn").onclick = () => startJindoCall("video");
+
+$("muteCallBtn").onclick = () => {
+  if (!jindoLocalStream) return;
+
+  const track = jindoLocalStream.getAudioTracks()[0];
+  if (!track) return;
+
+  track.enabled = !track.enabled;
+  $("muteCallBtn").textContent =
+    track.enabled ? "🎤 كتم" : "🔇 تشغيل الصوت";
+};
+
+$("cameraCallBtn").onclick = () => {
+  if (!jindoLocalStream) return;
+
+  const track = jindoLocalStream.getVideoTracks()[0];
+  if (!track) {
+    notify("الكاميرا غير مستخدمة في هذه المكالمة.");
+    return;
+  }
+
+  track.enabled = !track.enabled;
+  $("cameraCallBtn").textContent =
+    track.enabled ? "📷 إيقاف الكاميرا" : "📷 تشغيل الكاميرا";
+};
+
+async function endJindoCall(notifyFriend = true) {
+  if (notifyFriend && jindoCurrentCall) {
+    await sendJindoSignal("hangup");
+  }
+
+  if (jindoPeer) {
+    jindoPeer.close();
+    jindoPeer = null;
+  }
+
+  if (jindoLocalStream) {
+    jindoLocalStream.getTracks().forEach(track => track.stop());
+    jindoLocalStream = null;
+  }
+
+  $("localVideo").srcObject = null;
+  $("remoteVideo").srcObject = null;
+  $("callOverlay").classList.add("hidden");
+
+  jindoCurrentCall = null;
+}
+
+$("hangupCallBtn").onclick = () => endJindoCall(true);
+
+// ========================================
+// JiNDO Chat - Incoming Calls & Answering
+// ========================================
+
+let jindoIncomingCall = null;
+let jindoPendingCandidates = [];
+
+async function handleJindoCallSignal(signal) {
+  if (!currentUser || signal.sender_id === currentUser.id) return;
+
+  const data = signal.signal_data || {};
+
+  // استقبال طلب مكالمة جديدة
+  if (signal.signal_type === "offer") {
+    if (jindoCurrentCall || jindoIncomingCall) {
+      return;
+    }
+
+    jindoIncomingCall = {
+      callId: data.callId,
+      friendId: signal.sender_id,
+      mediaType: data.mediaType,
+      description: data.description
+    };
+
+    const { data: profile } = await db
+      .from("profiles")
+      .select("display_name")
+      .eq("id", signal.sender_id)
+      .maybeSingle();
+
+    $("incomingCallTitle").textContent =
+      data.mediaType === "video"
+        ? "📹 مكالمة فيديو واردة"
+        : "📞 مكالمة صوتية واردة";
+
+    $("incomingCallerName").textContent =
+      profile?.display_name || "مستخدم JiNDO Chat";
+
+    $("incomingCallModal").classList.remove("hidden");
+    return;
+  }
+
+  // تجاهل إشارات المكالمات غير الحالية
+  if (
+    !jindoCurrentCall ||
+    data.callId !== jindoCurrentCall.callId ||
+    signal.sender_id !== jindoCurrentCall.friendId
+  ) return;
+
+  // استقبال الرد على المكالمة
+  if (signal.signal_type === "answer" && jindoPeer) {
+    await jindoPeer.setRemoteDescription(
+      new RTCSessionDescription(data.description)
+    );
+
+    for (const candidate of jindoPendingCandidates) {
+      await jindoPeer.addIceCandidate(
+        new RTCIceCandidate(candidate)
+      );
+    }
+
+    jindoPendingCandidates = [];
+    $("callStatus").textContent = "تم الرد، جاري توصيل الصوت والصورة...";
+  }
+
+  // استقبال بيانات الاتصال
+  if (signal.signal_type === "candidate" && jindoPeer) {
+    const candidate = new RTCIceCandidate(data.candidate);
+
+    if (jindoPeer.remoteDescription) {
+      await jindoPeer.addIceCandidate(candidate);
+    } else {
+      jindoPendingCandidates.push(data.candidate);
+    }
+  }
+
+  // رفض المكالمة أو إنهاؤها
+  if (
+    signal.signal_type === "hangup" ||
+    signal.signal_type === "reject"
+  ) {
+    await endJindoCall(false);
+    $("incomingCallModal").classList.add("hidden");
+    jindoIncomingCall = null;
+
+    notify(
+      signal.signal_type === "reject"
+        ? "تم رفض المكالمة."
+        : "انتهت المكالمة."
+    );
+  }
+}
+
+// قبول المكالمة الواردة
+$("acceptCallBtn").onclick = async () => {
+  if (!jindoIncomingCall) return;
+
+  const incoming = jindoIncomingCall;
+
+  const allowed = await prepareJindoMedia(incoming.mediaType);
+  if (!allowed) return;
+
+  jindoCurrentCall = {
+    callId: incoming.callId,
+    friendId: incoming.friendId,
+    mediaType: incoming.mediaType,
+    role: "receiver"
+  };
+
+  jindoIncomingCall = null;
+  $("incomingCallModal").classList.add("hidden");
+  $("callOverlay").classList.remove("hidden");
+  $("callStatus").textContent = "جاري توصيل المكالمة...";
+
+  try {
+    createJindoPeer();
+
+    await jindoPeer.setRemoteDescription(
+      new RTCSessionDescription(incoming.description)
+    );
+
+    for (const candidate of jindoPendingCandidates) {
+      await jindoPeer.addIceCandidate(
+        new RTCIceCandidate(candidate)
+      );
+    }
+
+    jindoPendingCandidates = [];
+
+    const answer = await jindoPeer.createAnswer();
+    await jindoPeer.setLocalDescription(answer);
+
+    await sendJindoSignal("answer", {
+      description: jindoPeer.localDescription.toJSON()
+    });
+  } catch (error) {
+    console.error("Accept call error:", error);
+    notify("تعذر الرد على المكالمة.");
+    await endJindoCall(true);
+  }
+};
+
+// رفض المكالمة الواردة
+$("rejectCallBtn").onclick = async () => {
+  if (!jindoIncomingCall) return;
+
+  const incoming = jindoIncomingCall;
+
+  jindoCurrentCall = {
+    callId: incoming.callId,
+    friendId: incoming.friendId,
+    mediaType: incoming.mediaType
+  };
+
+  jindoIncomingCall = null;
+  $("incomingCallModal").classList.add("hidden");
+
+  await sendJindoSignal("reject");
+  jindoCurrentCall = null;
+};
+
+// تنظيف قائمة ICE عند إنهاء المكالمة
+const previousEndJindoCall = endJindoCall;
+
+endJindoCall = async function(notifyFriend = true) {
+  await previousEndJindoCall(notifyFriend);
+  jindoPendingCandidates = [];
+};

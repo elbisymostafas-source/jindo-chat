@@ -233,5 +233,66 @@
       if (installButton) installButton.classList.remove("hidden");
     });
   </script>
+
+<!-- Chat Customization -->
+<div id="chatSettingsModal" class="modal hidden">
+  <div class="modal-content settings-content">
+    <button class="modal-close" data-close="chatSettingsModal">×</button>
+    <h2>🎨 تخصيص المحادثة</h2>
+
+    <h3>اختار سمة الدردشة</h3>
+    <div id="chatThemeGrid" class="chat-theme-grid"></div>
+
+    <h3>شكل الرسائل</h3>
+    <select id="bubbleStyle">
+      <option value="rounded">دائري ناعم</option>
+      <option value="classic">كلاسيكي</option>
+      <option value="sharp">مربع أنيق</option>
+      <option value="cloud">فقاعات سحابية</option>
+    </select>
+
+    <h3>حجم الخط</h3>
+    <input id="chatFontSize" type="range" min="12" max="22" value="15">
+
+    <h3>خلفية المحادثة</h3>
+    <select id="chatBackground">
+      <option value="plain">بسيطة</option>
+      <option value="dots">نقاط</option>
+      <option value="grid">شبكة</option>
+      <option value="gradient">تدرج لوني</option>
+      <option value="stars">نجوم</option>
+    </select>
+
+    <button id="saveChatSettings" class="primary-btn">
+      حفظ التخصيص
+    </button>
+  </div>
+</div>
+
+<!-- Incoming Call -->
+<div id="incomingCallModal" class="modal hidden">
+  <div class="modal-content">
+    <h2 id="incomingCallTitle">📞 مكالمة واردة</h2>
+    <p id="incomingCallerName">مستخدم JiNDO Chat</p>
+    <button id="acceptCallBtn" class="primary-btn">الرد</button>
+    <button id="rejectCallBtn" class="danger-btn">رفض</button>
+  </div>
+</div>
+
+<!-- Active Call -->
+<div id="callOverlay" class="modal hidden">
+  <div class="modal-content call-content">
+    <h2 id="callStatus">جاري الاتصال...</h2>
+
+    <video id="remoteVideo" autoplay playsinline></video>
+    <video id="localVideo" autoplay muted playsinline></video>
+
+    <div class="call-controls">
+      <button id="muteCallBtn" class="secondary-btn">🎤 كتم</button>
+      <button id="cameraCallBtn" class="secondary-btn">📷 الكاميرا</button>
+      <button id="hangupCallBtn" class="danger-btn">📵 إنهاء</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

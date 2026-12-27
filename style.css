@@ -534,3 +534,157 @@ body.light-theme .danger-btn {
     padding: 8px;
   }
 }
+
+/* ==================================
+   JiNDO Chat - 20 Chat Themes
+================================== */
+
+.chat-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.chat-theme-option {
+  min-height: 90px;
+  padding: 12px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: right;
+  color: white;
+  transition: 0.2s;
+}
+
+.chat-theme-option:hover {
+  transform: translateY(-3px);
+}
+
+.chat-theme-option.selected {
+  border-color: white;
+  outline: 2px solid #00d879;
+}
+
+.chat-theme-option span {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.chat-theme-option small {
+  opacity: 0.85;
+}
+
+#conversation {
+  --chat-bg: #101b20;
+  --sent-bg: #075e45;
+  --received-bg: #263238;
+  --chat-text: #ffffff;
+  background: var(--chat-bg);
+  color: var(--chat-text);
+}
+
+#conversation .messages {
+  background: var(--chat-bg);
+  color: var(--chat-text);
+  background-size: 24px 24px;
+}
+
+#conversation .message.sent {
+  background: var(--sent-bg);
+  color: white;
+}
+
+#conversation .message.received {
+  background: var(--received-bg);
+  color: var(--chat-text);
+}
+
+#conversation .message {
+  font-size: var(--chat-font-size, 15px);
+  border-radius: var(--bubble-radius, 16px);
+  max-width: 75%;
+  transition: background 0.2s;
+}
+
+#conversation.chat-bubble-classic .message {
+  border-radius: 8px;
+}
+
+#conversation.chat-bubble-sharp .message {
+  border-radius: 3px;
+}
+
+#conversation.chat-bubble-cloud .message {
+  border-radius: 24px 24px 24px 5px;
+}
+
+#conversation.chat-bg-dots .messages {
+  background-image: radial-gradient(#ffffff18 1px, transparent 1px);
+}
+
+#conversation.chat-bg-grid .messages {
+  background-image:
+    linear-gradient(#ffffff10 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff10 1px, transparent 1px);
+}
+
+#conversation.chat-bg-gradient .messages {
+  background-image: linear-gradient(135deg, #00d87918, #2563eb22);
+}
+
+#conversation.chat-bg-stars .messages {
+  background-image:
+    radial-gradient(#ffffff55 1px, transparent 1px),
+    radial-gradient(#ffffff30 1px, transparent 1px);
+  background-position: 0 0, 12px 12px;
+}
+
+.call-content {
+  text-align: center;
+}
+
+#remoteVideo {
+  width: 100%;
+  max-height: 350px;
+  background: #080808;
+  border-radius: 14px;
+  object-fit: contain;
+}
+
+#localVideo {
+  width: 110px;
+  max-height: 150px;
+  background: #080808;
+  border-radius: 12px;
+  object-fit: cover;
+  margin-top: 10px;
+}
+
+.call-controls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.call-controls button {
+  min-width: 90px;
+}
+
+#chatSettingsModal .settings-content {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+@media (max-width: 500px) {
+  .chat-theme-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #conversation .message {
+    max-width: 88%;
+  }
+}
