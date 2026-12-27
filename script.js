@@ -1471,7 +1471,7 @@ function createJindoPeer() {
 
   jindoPeer.onicecandidate = event => {
     if (event.candidate) {
-      sendJindoSignal("candidate", {
+      sendJindoSignal("ice", {
         candidate: event.candidate.toJSON()
       });
     }
@@ -1646,7 +1646,7 @@ async function handleJindoCallSignal(signal) {
   }
 
   // استقبال بيانات الاتصال
-  if (signal.signal_type === "candidate" && jindoPeer) {
+  if (signal.signal_type === "ice" && jindoPeer) {
     const candidate = new RTCIceCandidate(data.candidate);
 
     if (jindoPeer.remoteDescription) {
