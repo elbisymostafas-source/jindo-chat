@@ -255,11 +255,21 @@ async function initializeApp() {
   }
 
   db.auth.onAuthStateChange((event, session) => {
-    if (event === "SIGNED_OUT") {
-      showLoggedOut();
-    }
-  });
-}
+  if (event === "SIGNED_OUT" || !session?.user) {
+    showLoggedOut();
+    return;
+  }
+
+  if (
+    event === "SIGNED_IN" &&
+    currentUser?.id !== session.user.id
+  ) {
+    setTimeout(() => {
+      loadProfile(session.user);
+      hideModal("accountModal");
+    }, 0);
+  }
+});
 
 document.addEventListener("DOMContentLoaded", () => {
   initializeApp();
@@ -1507,12 +1517,23 @@ async function prepareJindoMedia(mediaType) {
   }
 }
 
-function createJindoPeer() {
+async function createJindoPeer() {
+  const response = await fetch(
+    `https://jindo-chat.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(METERED_TURN_API_KEY)}`
+  );
+
+  if (!response.ok) {
+    throw new Error("Metered TURN credentials failed: " + response.status);
+  }
+
+  const iceServers = await response.json();
+
+  if (!Array.isArray(iceServers) || iceServers.length === 0) {
+    throw new Error("No TURN servers received.");
+  }
+
   jindoPeer = new RTCPeerConnection({
-    iceServers: [
-      { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" }
-    ]
+    iceServers: iceServers
   });
 
   jindoLocalStream.getTracks().forEach(track => {
@@ -1562,12 +1583,12 @@ async function startJindoCall(mediaType) {
     role: "caller"
   };
 
-  createJindoPeer();
-
   $("callStatus").textContent = "جاري الاتصال...";
   $("callOverlay").classList.remove("hidden");
 
   try {
+    await createJindoPeer();
+
     const offer = await jindoPeer.createOffer();
     await jindoPeer.setLocalDescription(offer);
 
@@ -1749,7 +1770,7 @@ $("acceptCallBtn").onclick = async () => {
   $("callStatus").textContent = "جاري توصيل المكالمة...";
 
   try {
-    createJindoPeer();
+    await createJindoPeer();
 
     await jindoPeer.setRemoteDescription(
       new RTCSessionDescription(incoming.description)
