@@ -115,8 +115,11 @@ async function loadProfile(user) {
   }
 
   showLoggedIn(data);
+
   await loadFriends();
   await loadFriendRequests();
+  await loadJindoGroups();
+  await loadJindoGroupInvitations();
 }
 // ========================================
 // JiNDO Chat - Profile Avatar Upload
@@ -703,6 +706,7 @@ $("refreshRequestsBtn").onclick = loadFriendRequests;
 let messagesSubscription = null;
 
 async function openConversation(friend) {
+  $("addGroupMemberBtn")?.classList.add("hidden");
   if (!currentUser || !friend) return;
 
   selectedUser = friend;
@@ -840,9 +844,14 @@ async function loadMessages() {
   }
 }
 
+// ========================================
+// JiNDO Chat - Send Messages
+// Individual + Group Messages
+// ========================================
+
 async function sendMessage() {
-  if (!currentUser || !selectedUser) {
-    notify("افتح محادثة أولاً.");
+  if (!currentUser) {
+    notify("سجّل الدخول أولاً.");
     return;
   }
 
@@ -850,23 +859,55 @@ async function sendMessage() {
 
   if (!content) return;
 
+  if (!selectedUser && !selectedJindoGroup) {
+    notify("افتح محادثة أو مجموعة أولاً.");
+    return;
+  }
+
   $("sendMessageBtn").disabled = true;
 
   try {
-    const { error } = await db
-      .from("messages")
-      .insert({
-        sender_id: currentUser.id,
-        receiver_id: selectedUser.id,
-        content
-      });
+    let error;
+
+    if (selectedJindoGroup) {
+      const result = await db
+        .from("group_messages")
+        .insert({
+          group_id: selectedJindoGroup.id,
+          sender_id: currentUser.id,
+          content
+        });
+
+      error = result.error;
+
+      if (!error) {
+        await loadGroupMessages();
+      }
+
+    } else {
+      const result = await db
+        .from("messages")
+        .insert({
+          sender_id: currentUser.id,
+          receiver_id: selectedUser.id,
+          content
+        });
+
+      error = result.error;
+
+      if (!error) {
+        await loadMessages();
+      }
+    }
 
     if (error) throw error;
 
     $("messageInput").value = "";
-    await loadMessages();
+
   } catch (error) {
+    console.error("Send message error:", error);
     notify("تعذر إرسال الرسالة: " + error.message);
+
   } finally {
     $("sendMessageBtn").disabled = false;
   }
@@ -1982,3 +2023,553 @@ endJindoCall = async function(notifyFriend = true) {
   await previousEndJindoCall(notifyFriend);
   jindoPendingCandidates = [];
 };
+
+// ========================================
+// JiNDO Chat - Create Group
+// ========================================
+
+async function createJindoGroup() {
+  const nameInput = $("newGroupName");
+  const descriptionInput = $("newGroupDescription");
+
+  const name = nameInput?.value.trim();
+  const description = descriptionInput?.value.trim() || "";
+
+  if (!name) {
+    notify("اكتب اسم المجموعة أولاً");
+    return;
+  }
+
+  const button = $("confirmCreateGroup");
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "جاري الإنشاء...";
+  }
+
+  try {
+    const { data, error } = await db.rpc("create_jindo_group", {
+      p_name: name,
+      p_description: description
+    });
+
+    if (error) throw error;
+
+    notify("تم إنشاء المجموعة بنجاح!");
+
+    nameInput.value = "";
+    if (descriptionInput) descriptionInput.value = "";
+
+    $("createGroupModal")?.classList.add("hidden");
+
+    await loadJindoGroups();
+
+  } catch (error) {
+    console.error("Create group error:", error);
+    notify("تعذر إنشاء المجموعة: " + error.message);
+
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "إنشاء المجموعة";
+    }
+  }
+}
+
+// ========================================
+// JiNDO Chat - Load and Open Groups
+// ========================================
+
+let selectedJindoGroup = null;
+
+async function loadJindoGroups() {
+  const list = $("groupsList");
+  if (!list || !currentUser) return;
+
+  const { data, error } = await db
+    .from("group_members")
+    .select(`
+      group_id,
+      groups (
+        id,
+        name,
+        description
+      )
+    `)
+    .eq("user_id", currentUser.id);
+
+  if (error) {
+    console.error("Load groups error:", error);
+    return;
+  }
+
+  list.innerHTML = "";
+
+  (data || []).forEach(item => {
+    const group = item.groups;
+    if (!group) return;
+
+    const button = document.createElement("button");
+    button.className = "friend-item";
+    button.type = "button";
+
+    const title = document.createElement("strong");
+    title.textContent = "👥 " + group.name;
+
+    const subtitle = document.createElement("small");
+    subtitle.textContent = group.description || "مجموعة JiNDO";
+
+    const details = document.createElement("span");
+    details.append(title, subtitle);
+    button.append(details);
+
+    // فتح المجموعة عند الضغط عليها
+    button.addEventListener("click", () => {
+      openJindoGroup(group);
+    });
+
+    list.append(button);
+  });
+}
+
+// فتح شاشة المجموعة
+function openJindoGroup(group) {
+  selectedJindoGroup = group;
+  $("addGroupMemberBtn")?.classList.remove("hidden");
+subscribeToGroupMessages();
+loadGroupMessages();
+
+  $("welcome")?.classList.add("hidden");
+  $("conversation")?.classList.remove("hidden");
+
+  $("friendName").textContent = group.name;
+  $("friendCode").textContent = "مجموعة JiNDO";
+  $("friendAvatar").textContent = "👥";
+
+  $("messages").innerHTML = `
+    <p class="empty">أهلاً بك في مجموعة ${escapeText(group.name)} 👋</p>
+  `;
+
+  $("messageInput").placeholder = "اكتب رسالة للمجموعة...";
+}
+// ربط زر إنشاء المجموعة
+document.addEventListener("DOMContentLoaded", () => {
+  $("confirmCreateGroup")?.addEventListener(
+    "click",
+    createJindoGroup
+  );
+
+  $("createGroupBtn")?.addEventListener("click", () => {
+    $("createGroupModal")?.classList.remove("hidden");
+  });
+});
+// ========================================
+// JiNDO Chat - Load Group Messages
+// ========================================
+
+// ========================================
+// JiNDO Chat - Group Messages with Profiles
+// ========================================
+
+async function loadGroupMessages() {
+  if (!selectedJindoGroup || !currentUser) return;
+
+  const messagesBox = $("messages");
+
+  const { data, error } = await db
+    .from("group_messages")
+    .select("id, sender_id, content, created_at")
+    .eq("group_id", selectedJindoGroup.id)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Load group messages error:", error);
+    notify("تعذر تحميل رسائل المجموعة: " + error.message);
+    return;
+  }
+
+  messagesBox.innerHTML = "";
+
+  if (!data || data.length === 0) {
+    messagesBox.innerHTML =
+      '<p class="empty">لا توجد رسائل بعد. ابدأ المحادثة! 👋</p>';
+    return;
+  }
+
+  // تحميل بيانات أصحاب الرسائل
+  const senderIds = [...new Set(data.map(message => message.sender_id))];
+
+  const { data: profiles, error: profilesError } = await db
+    .from("profiles")
+    .select("id, display_name, avatar_url")
+    .in("id", senderIds);
+
+  if (profilesError) {
+    console.error("Load sender profiles error:", profilesError);
+  }
+
+  const profilesMap = new Map(
+    (profiles || []).map(profile => [profile.id, profile])
+  );
+
+  data.forEach(message => {
+    const profile = profilesMap.get(message.sender_id);
+    const isMine = message.sender_id === currentUser.id;
+
+    const messageElement = document.createElement("div");
+
+    messageElement.className =
+      "message " + (isMine ? "sent" : "received");
+
+    const sender = document.createElement("small");
+    sender.textContent = isMine
+      ? "أنت"
+      : profile?.display_name || "عضو المجموعة";
+
+    const content = document.createElement("p");
+    content.textContent = message.content;
+
+    messageElement.append(sender, content);
+
+    // صورة صاحب الرسالة
+    if (profile?.avatar_url) {
+      const avatar = document.createElement("img");
+      avatar.src = profile.avatar_url;
+      avatar.alt = "صورة صاحب الرسالة";
+      avatar.className = "group-message-avatar";
+      avatar.loading = "lazy";
+
+      messageElement.prepend(avatar);
+    }
+
+    messagesBox.append(messageElement);
+  });
+
+  messagesBox.scrollTop = messagesBox.scrollHeight;
+}
+// ========================================
+// JiNDO Chat - Group Realtime
+// ========================================
+
+let groupMessagesChannel = null;
+
+function subscribeToGroupMessages() {
+  if (!selectedJindoGroup) return;
+
+  if (groupMessagesChannel) {
+    db.removeChannel(groupMessagesChannel);
+    groupMessagesChannel = null;
+  }
+
+  const groupId = selectedJindoGroup.id;
+
+  groupMessagesChannel = db
+    .channel("group-messages-" + groupId)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "group_messages",
+        filter: "group_id=eq." + groupId
+      },
+      async () => {
+        await loadGroupMessages();
+      }
+    )
+    .subscribe();
+}
+// فتح نافذة إضافة أعضاء المجموعة
+document.addEventListener("DOMContentLoaded", () => {
+  $("addGroupMemberBtn")?.addEventListener("click", async () => {
+    if (!selectedJindoGroup) {
+      notify("افتح مجموعة أولاً");
+      return;
+    }
+
+    $("addGroupMembersModal")?.classList.remove("hidden");
+
+    await loadFriendsForGroupInvitation();
+  });
+});
+async function loadFriendsForGroupInvitation() {
+  const list = $("groupInviteFriendsList");
+
+  if (!list || !currentUser || !selectedJindoGroup) return;
+
+  list.innerHTML = '<p class="empty">جاري تحميل الأصدقاء...</p>';
+
+  try {
+    const { data: requests, error } = await db
+      .from("friend_requests")
+      .select("sender_id, receiver_id")
+      .eq("status", "accepted")
+      .or(
+        `sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`
+      );
+
+    if (error) throw error;
+
+    const friendIds = [...new Set(
+      (requests || []).map(request =>
+        request.sender_id === currentUser.id
+          ? request.receiver_id
+          : request.sender_id
+      )
+    )];
+
+    if (!friendIds.length) {
+      list.innerHTML = '<p class="empty">لا يوجد أصدقاء لإضافتهم.</p>';
+      return;
+    }
+
+    const { data: memberships, error: membershipError } = await db
+      .from("group_members")
+      .select("user_id")
+      .eq("group_id", selectedJindoGroup.id);
+
+    if (membershipError) throw membershipError;
+
+    const memberIds = new Set(
+      (memberships || []).map(member => member.user_id)
+    );
+
+    const { data: profiles, error: profileError } = await db
+      .from("profiles")
+      .select("id, display_name, user_code, avatar_url")
+      .in("id", friendIds);
+
+    if (profileError) throw profileError;
+
+    list.innerHTML = "";
+
+    (profiles || []).forEach(profile => {
+      if (memberIds.has(profile.id)) return;
+
+      const item = document.createElement("div");
+      item.className = "friend-item";
+
+      const avatar = document.createElement("span");
+      avatar.className = "avatar";
+
+      if (profile.avatar_url) {
+        const img = document.createElement("img");
+        img.src = profile.avatar_url;
+        img.alt = "صورة " + profile.display_name;
+        avatar.appendChild(img);
+      } else {
+        avatar.textContent = profile.display_name?.charAt(0) || "J";
+      }
+
+      const details = document.createElement("span");
+      details.className = "friend-details";
+
+      const name = document.createElement("strong");
+      name.textContent = profile.display_name || "مستخدم";
+
+      const code = document.createElement("small");
+      code.textContent = profile.user_code || "";
+
+      details.append(name, code);
+
+      const inviteButton = document.createElement("button");
+      inviteButton.className = "primary-btn";
+      inviteButton.textContent = "دعوة";
+      inviteButton.type = "button";
+
+      inviteButton.addEventListener("click", () => {
+        sendJindoGroupInvitation(profile.id, inviteButton);
+      });
+
+      item.append(avatar, details, inviteButton);
+      list.appendChild(item);
+    });
+
+    if (!list.children.length) {
+      list.innerHTML =
+        '<p class="empty">كل أصدقائك أعضاء في المجموعة بالفعل.</p>';
+    }
+
+  } catch (error) {
+    console.error("Invitation friends error:", error);
+    list.innerHTML =
+      '<p class="empty">تعذر تحميل الأصدقاء: ' +
+      escapeText(error.message) + '</p>';
+  }
+}
+async function sendJindoGroupInvitation(userId, button) {
+  if (!currentUser || !selectedJindoGroup) {
+    notify("افتح المجموعة أولاً");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "جاري الإرسال...";
+
+  try {
+    const { data, error } = await db.rpc(
+      "send_jindo_group_invitation",
+      {
+        p_group_id: selectedJindoGroup.id,
+        p_invitee_id: userId
+      }
+    );
+
+    if (error) throw error;
+
+    button.textContent = "تم إرسال الدعوة ✓";
+    notify("تم إرسال دعوة المجموعة بنجاح!");
+
+  } catch (error) {
+    console.error("Send group invitation error:", error);
+
+    button.disabled = false;
+    button.textContent = "دعوة";
+
+    if (error.message?.includes("مالك المجموعة")) {
+      notify("مالك المجموعة فقط يمكنه دعوة الأعضاء.");
+    } else {
+      notify("تعذر إرسال الدعوة: " + error.message);
+    }
+  }
+}
+async function loadJindoGroupInvitations() {
+  const list = $("groupInvitationsList");
+
+  if (!list || !currentUser) return;
+
+  list.innerHTML = '<p class="empty">جاري تحميل الدعوات...</p>';
+
+  try {
+    const { data: invitations, error } = await db
+      .from("group_invitations")
+      .select("id, group_id, inviter_id, created_at")
+      .eq("invitee_id", currentUser.id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (!invitations || invitations.length === 0) {
+      list.innerHTML = '<p class="empty">لا توجد دعوات جديدة.</p>';
+      return;
+    }
+
+    const groupIds = [...new Set(invitations.map(invite => invite.group_id))];
+    const inviterIds = [...new Set(invitations.map(invite => invite.inviter_id))];
+
+    const { data: groups, error: groupsError } = await db
+      .from("groups")
+      .select("id, name")
+      .in("id", groupIds);
+
+    if (groupsError) throw groupsError;
+
+    const { data: profiles, error: profilesError } = await db
+      .from("profiles")
+      .select("id, display_name")
+      .in("id", inviterIds);
+
+    if (profilesError) throw profilesError;
+
+    const groupsMap = new Map((groups || []).map(g => [g.id, g]));
+    const profilesMap = new Map((profiles || []).map(p => [p.id, p]));
+
+    list.innerHTML = "";
+
+    invitations.forEach(invite => {
+      const group = groupsMap.get(invite.group_id);
+      const inviter = profilesMap.get(invite.inviter_id);
+
+      if (!group) return;
+
+      const item = document.createElement("div");
+      item.className = "friend-item";
+
+      const details = document.createElement("span");
+
+      const name = document.createElement("strong");
+      name.textContent = group.name;
+
+      const sender = document.createElement("small");
+      sender.textContent =
+        "دعوة من: " + (inviter?.display_name || "مستخدم");
+
+      details.append(name, sender);
+
+      const actions = document.createElement("div");
+
+      const accept = document.createElement("button");
+      accept.className = "primary-btn";
+      accept.textContent = "قبول";
+
+      accept.onclick = () =>
+        respondToJindoGroupInvitation(invite.id, "accepted", accept, reject);
+
+      const reject = document.createElement("button");
+      reject.className = "secondary-btn";
+      reject.textContent = "رفض";
+
+      reject.onclick = () =>
+        respondToJindoGroupInvitation(invite.id, "rejected", accept, reject);
+
+      actions.append(accept, reject);
+      item.append(details, actions);
+      list.append(item);
+    });
+
+    if (!list.children.length) {
+      list.innerHTML = '<p class="empty">لا توجد دعوات جديدة.</p>';
+    }
+
+  } catch (error) {
+    console.error("Load group invitations error:", error);
+    list.innerHTML =
+      '<p class="empty">تعذر تحميل الدعوات: ' +
+      escapeText(error.message) + '</p>';
+  }
+}
+async function respondToJindoGroupInvitation(
+  invitationId,
+  response,
+  acceptButton,
+  rejectButton
+) {
+  acceptButton.disabled = true;
+  rejectButton.disabled = true;
+
+  try {
+    const { error } = await db.rpc(
+      "respond_jindo_group_invitation",
+      {
+        p_invitation_id: invitationId,
+        p_response: response
+      }
+    );
+
+    if (error) throw error;
+
+    notify(
+      response === "accepted"
+        ? "تم قبول الدعوة والانضمام للمجموعة! 🎉"
+        : "تم رفض الدعوة."
+    );
+
+    await loadJindoGroupInvitations();
+    await loadJindoGroups();
+
+  } catch (error) {
+    console.error("Respond invitation error:", error);
+
+    notify("تعذر تنفيذ الطلب: " + error.message);
+
+    acceptButton.disabled = false;
+    rejectButton.disabled = false;
+  }
+}
+document.addEventListener("DOMContentLoaded", () => {
+  $("refreshGroupInvitationsBtn")?.addEventListener(
+    "click",
+    loadJindoGroupInvitations
+  );
+});
