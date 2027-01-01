@@ -152,10 +152,15 @@ $("avatarInput")?.addEventListener("change", event => {
 });
 
 $("saveAvatarBtn")?.addEventListener("click", async () => {
-  if (!currentUser) {
-    notify("سجل الدخول أولاً");
-    return;
-  }
+  const { data: authData, error: authError } =
+  await db.auth.getUser();
+
+if (authError || !authData.user) {
+  notify("انتهت جلسة الدخول، سجّل الدخول مرة أخرى.");
+  return;
+}
+
+currentUser = authData.user;
 
   const file = $("avatarInput")?.files?.[0];
 
