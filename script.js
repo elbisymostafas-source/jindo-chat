@@ -174,8 +174,10 @@ currentUser = authData.user;
   button.textContent = "جاري رفع الصورة...";
 
   try {
-    const filePath = `${currentUser.id}/${Date.now()}.${file.type.split("/")[1]}`;
+   console.log("Logged-in user:", authData.user.id);
+console.log("Upload folder:", currentUser.id);
 
+const filePath = `${authData.user.id}/${Date.now()}.${file.type.split("/")[1]}`;
     const { error: uploadError } = await db.storage
       .from("avatars")
       .upload(filePath, file, {
