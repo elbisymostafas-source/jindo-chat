@@ -190,8 +190,24 @@
       <button class="modal-close" data-close="settingsModal">×</button>
       <h2>⚙️ إعدادات JiNDO Chat</h2>
 
-      <h3>👤 الحساب الشخصي</h3>
-      <label for="settingsName">تغيير الاسم</label>
+      <h3>👤 الحساب الشخصي وصورة الحساب</h3>
+     <div class="avatar-upload">
+  <div id="settingsAvatarPreview" class="avatar">J</div>
+
+  <label for="avatarInput">📷 اختيار صورة الحساب</label>
+
+  <input
+    id="avatarInput"
+    type="file"
+    accept="image/png,image/jpeg,image/webp"
+  >
+
+  <button id="saveAvatarBtn" class="primary-btn">
+    حفظ صورة الحساب
+  </button>
+</div>
+
+<label for="settingsName">تغيير الاسم</label>
       <input id="settingsName" type="text" placeholder="اسمك الجديد">
       <button id="saveNameBtn" class="primary-btn">حفظ الاسم</button>
 

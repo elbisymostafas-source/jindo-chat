@@ -746,3 +746,125 @@ body.light-theme .danger-btn {
   background: var(--green);
   transform: scale(1.08);
 }
+/* =================================
+   JiNDO Chat - WhatsApp Style
+================================= */
+
+/* قائمة المحادثات */
+#friendsList {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.friend-item {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 12px 10px;
+  background: transparent;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  border-radius: 12px;
+  transition: .2s;
+}
+
+.friend-item:hover {
+  background: var(--panel-light);
+}
+
+/* صورة الصديق */
+.friend-avatar,
+.avatar {
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--green);
+  color: #06150d;
+  font-size: 21px;
+  font-weight: bold;
+}
+
+.friend-avatar img,
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* اسم الصديق والكود */
+.friend-item > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.friend-item strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.friend-item small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* تحسين عرض الموبايل */
+@media (max-width: 800px) {
+  .sidebar {
+    width: 100vw;
+    max-width: 100vw;
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .friend-item {
+    padding: 13px 10px;
+    border-radius: 14px;
+  }
+
+  .friend-avatar {
+    width: 55px;
+    height: 55px;
+    min-width: 55px;
+  }
+
+  .account-card {
+    padding: 12px;
+  }
+
+  .messages {
+    padding: 12px;
+  }
+
+  .chat-header {
+    min-height: 65px;
+  }
+
+  .message-composer {
+    padding: 9px;
+  }
+
+  .message-composer input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 430px) {
+  .topbar h2 {
+    font-size: 18px;
+  }
+
+  .chat-actions .icon-btn {
+    font-size: 15px;
+  }
+}

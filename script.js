@@ -66,8 +66,33 @@ function showLoggedIn(profile) {
   $("profileName2").textContent = profile.display_name;
   $("profileCode2").textContent = profile.user_code;
   $("displayMyCode").textContent = profile.user_code;
-  $("profileAvatar2").textContent =
-    profile.display_name?.charAt(0) || "J";
+
+  const avatar = $("profileAvatar2");
+  avatar.innerHTML = "";
+
+  if (profile.avatar_url) {
+    const image = document.createElement("img");
+    image.src = profile.avatar_url;
+    image.alt = "صورة الحساب";
+    avatar.appendChild(image);
+  } else {
+    avatar.textContent = profile.display_name?.charAt(0) || "J";
+  }
+
+  const preview = $("settingsAvatarPreview");
+
+  if (preview) {
+    preview.innerHTML = "";
+
+    if (profile.avatar_url) {
+      const image = document.createElement("img");
+      image.src = profile.avatar_url;
+      image.alt = "صورة الحساب";
+      preview.appendChild(image);
+    } else {
+      preview.textContent = profile.display_name?.charAt(0) || "J";
+    }
+  }
 
   $("welcome")?.classList.remove("hidden");
 
@@ -93,6 +118,96 @@ async function loadProfile(user) {
   await loadFriends();
   await loadFriendRequests();
 }
+// ========================================
+// JiNDO Chat - Profile Avatar Upload
+// ========================================
+
+$("avatarInput")?.addEventListener("change", event => {
+  const file = event.target.files?.[0];
+
+  if (!file) return;
+
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    notify("اختار صورة بصيغة JPG أو PNG أو WEBP");
+    event.target.value = "";
+    return;
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    notify("حجم الصورة يجب ألا يتجاوز 2 ميجابايت");
+    event.target.value = "";
+    return;
+  }
+
+  const preview = $("settingsAvatarPreview");
+  const imageUrl = URL.createObjectURL(file);
+
+  preview.innerHTML = "";
+
+  const image = document.createElement("img");
+  image.src = imageUrl;
+  image.alt = "معاينة صورة الحساب";
+
+  preview.appendChild(image);
+});
+
+$("saveAvatarBtn")?.addEventListener("click", async () => {
+  if (!currentUser) {
+    notify("سجل الدخول أولاً");
+    return;
+  }
+
+  const file = $("avatarInput")?.files?.[0];
+
+  if (!file) {
+    notify("اختار صورة أولاً");
+    return;
+  }
+
+  const button = $("saveAvatarBtn");
+  button.disabled = true;
+  button.textContent = "جاري رفع الصورة...";
+
+  try {
+    const filePath = `${currentUser.id}/${Date.now()}.${file.type.split("/")[1]}`;
+
+    const { error: uploadError } = await db.storage
+      .from("avatars")
+      .upload(filePath, file, {
+        upsert: true,
+        contentType: file.type
+      });
+
+    if (uploadError) throw uploadError;
+
+    const { data: urlData } = db.storage
+      .from("avatars")
+      .getPublicUrl(filePath);
+
+    const avatarUrl = urlData.publicUrl;
+
+    const { error: updateError } = await db
+      .from("profiles")
+      .update({ avatar_url: avatarUrl })
+      .eq("id", currentUser.id);
+
+    if (updateError) throw updateError;
+
+    currentProfile.avatar_url = avatarUrl;
+
+    await loadProfile(currentUser);
+
+    notify("تم حفظ صورة الحساب بنجاح 💚");
+
+  } catch (error) {
+    console.error("Avatar upload error:", error);
+    notify("تعذر رفع الصورة: " + error.message);
+
+  } finally {
+    button.disabled = false;
+    button.textContent = "حفظ صورة الحساب";
+  }
+});
 
 function openRegister() {
   authMode = "register";
@@ -400,6 +515,7 @@ async function sendFriendRequest() {
   }
 }
 
+
 async function loadFriends() {
   if (!currentUser) return;
 
@@ -430,7 +546,7 @@ async function loadFriends() {
 
     const { data: profiles, error: profileError } = await db
       .from("profiles")
-      .select("id, display_name, user_code")
+      .select("id, display_name, user_code, avatar_url")
       .in("id", friendIds);
 
     if (profileError) throw profileError;
@@ -440,22 +556,44 @@ async function loadFriends() {
     profiles.forEach(friend => {
       const button = document.createElement("button");
       button.className = "friend-item";
-      button.innerHTML = `
-        <span class="avatar">${escapeText(friend.display_name.charAt(0))}</span>
-        <span class="friend-details">
-          <strong>${escapeText(friend.display_name)}</strong>
-          <small>${escapeText(friend.user_code)}</small>
-        </span>
-      `;
+      button.type = "button";
+
+      const avatar = document.createElement("span");
+      avatar.className = "avatar";
+
+      if (friend.avatar_url) {
+        const image = document.createElement("img");
+        image.src = friend.avatar_url;
+        image.alt = "صورة " + friend.display_name;
+        image.loading = "lazy";
+        avatar.appendChild(image);
+      } else {
+        avatar.textContent =
+          friend.display_name?.charAt(0) || "J";
+      }
+
+      const details = document.createElement("span");
+      details.className = "friend-details";
+
+      const name = document.createElement("strong");
+      name.textContent = friend.display_name;
+
+      const code = document.createElement("small");
+      code.textContent = friend.user_code;
+
+      details.append(name, code);
+      button.append(avatar, details);
 
       button.onclick = () => openConversation(friend);
       list.appendChild(button);
     });
+
   } catch (error) {
     list.innerHTML = '<p class="empty">تعذر تحميل الأصدقاء.</p>';
     console.error("Friends error:", error.message);
   }
 }
+
 
 async function loadFriendRequests() {
   if (!currentUser) return;
@@ -564,9 +702,18 @@ async function openConversation(friend) {
 
   $("friendName").textContent = friend.display_name;
   $("friendCode").textContent = friend.user_code;
-  $("friendAvatar").textContent =
-    friend.display_name?.charAt(0) || "J";
+  const friendAvatar = $("friendAvatar");
+friendAvatar.innerHTML = "";
 
+if (friend.avatar_url) {
+  const image = document.createElement("img");
+  image.src = friend.avatar_url;
+  image.alt = "صورة " + friend.display_name;
+  friendAvatar.appendChild(image);
+} else {
+  friendAvatar.textContent =
+    friend.display_name?.charAt(0) || "J";
+}
   await loadMessages();
 
   if (messagesSubscription) {
