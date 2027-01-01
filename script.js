@@ -181,9 +181,9 @@ const filePath = `${authData.user.id}/${Date.now()}.${file.type.split("/")[1]}`;
     const { error: uploadError } = await db.storage
       .from("avatars")
       .upload(filePath, file, {
-        upsert: true,
-        contentType: file.type
-      });
+  upsert: false,
+  contentType: file.type
+});
 
     if (uploadError) throw uploadError;
 
