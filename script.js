@@ -162,8 +162,12 @@ if (authError || !authData.user) {
 
 currentUser = authData.user;
 
-  const file = $("avatarInput")?.files?.[0];
+const { data: sessionData } = await db.auth.getSession();
 
+console.log("Session user:", sessionData.session?.user?.id);
+console.log("Session exists:", !!sessionData.session);
+
+const file = $("avatarInput")?.files?.[0];
   if (!file) {
     notify("اختار صورة أولاً");
     return;
