@@ -255,21 +255,22 @@ async function initializeApp() {
   }
 
   db.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_OUT" || !session?.user) {
-    showLoggedOut();
-    return;
-  }
+    if (event === "SIGNED_OUT" || !session?.user) {
+      showLoggedOut();
+      return;
+    }
 
-  if (
-    event === "SIGNED_IN" &&
-    currentUser?.id !== session.user.id
-  ) {
-    setTimeout(() => {
-      loadProfile(session.user);
-      hideModal("accountModal");
-    }, 0);
-  }
-});
+    if (
+      event === "SIGNED_IN" &&
+      currentUser?.id !== session.user.id
+    ) {
+      setTimeout(() => {
+        loadProfile(session.user);
+        hideModal("accountModal");
+      }, 0);
+    }
+  });
+}
 
 document.addEventListener("DOMContentLoaded", () => {
   initializeApp();
